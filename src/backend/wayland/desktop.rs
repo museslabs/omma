@@ -321,7 +321,7 @@ impl Desktop {
         // false. the next sync then shows a new screen once a display is back, and the
         // countdown keeps its deadline
         let empty = self.breaks.as_mut().is_some_and(|breaks| {
-            breaks.reconcile(shell, &self.qh, &mut self.pictures, gl, t);
+            breaks.reconcile(shell, &self.qh, &mut self.pictures, gl, &self.clock);
             breaks.is_empty()
         });
         if empty && let Some(screen) = self.breaks.take() {
@@ -466,7 +466,6 @@ impl Ui for Desktop {
 
     fn show_break(&mut self, brk: &Break, remaining: u64, buttons: Buttons) -> Option<Built> {
         self.load_fonts();
-        let now = self.clock.now();
         let look = self.look();
         let hand_off = self.hand_off.take();
         let (screen, built) = BreakScreen::show(
@@ -479,7 +478,7 @@ impl Ui for Desktop {
             buttons,
             hand_off,
             self.home.clone(),
-            now,
+            &self.clock,
         )?;
         if let Some(old) = self.breaks.replace(screen) {
             old.destroy(&self.gl, &mut self.shell);

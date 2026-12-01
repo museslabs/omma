@@ -42,6 +42,11 @@ impl Pictures {
     }
 }
 
+/// what the menu says about a break image that omma cannot show
+pub fn problem(path: &Path) -> String {
+    format!("can't show {} as an image", path.display())
+}
+
 /// how much to shrink a `width` by `height` image for its softened bitmap, and the blur to
 /// give that bitmap, in its pixels
 fn bitmap_for(width: f64, height: f64, size: (u32, u32)) -> (f64, f64) {

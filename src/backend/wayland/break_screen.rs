@@ -6,17 +6,17 @@
 //! surface holds the bead, name and buttons over the area that the bars leave. the warning hung
 //! in that area too, so the bead's flight starts where the warning's bead was.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_output::WlOutput;
 
-use super::anim::{ARRIVE, Anim, Curve, EASE, Fill, Prop};
+use super::anim::{ARRIVE, Anim, Clock, Curve, EASE, Fill, Prop};
 use super::bead::Bead;
 use super::button::{Button, ButtonStyle, Surface, hint};
 use super::desktop::{Desktop, Look};
 use super::gl::{Affine, Gl, Rect, Shape, Texture, premul};
-use super::picture::Pictures;
+use super::picture::{self, Pictures};
 use super::text::{Alignment, Fit, Fonts, Style, Text, Weight};
 use super::warning::{
     BEAD as HANGING_BEAD, CROSS_FADE, FLIGHT_DELAY, HANG_FROM_RIGHT, HandOff, THREAD,
@@ -157,7 +157,7 @@ impl BreakScreen {
         buttons: Buttons,
         hand_off: Option<HandOff>,
         home: Option<WlOutput>,
-        now: f64,
+        clock: &Clock,
     ) -> Option<(BreakScreen, Built)> {
         let outputs: Vec<(WlOutput, (u32, u32))> = shell
             .outputs
@@ -179,26 +179,27 @@ impl BreakScreen {
         // show none
         let image = brk.image.clone().filter(|_| !look.solid);
         let mut image_result = brk.image.as_ref().map(|_| Ok(()));
+        let mut bitmaps = Vec::new();
+        for (_, size) in &outputs {
+            let bitmap = image.as_deref().and_then(|path| {
+                let soft = pictures.softened(path, *size);
+                if soft.is_none() {
+                    image_result = Some(Err(picture::problem(path)));
+                }
+                soft
+            });
+            bitmaps.push(bitmap);
+        }
+        // a large image takes a while to decode. the screen's clock starts after it, so that
+        // the buttons still wake well after the screen shows
+        let now = clock.now();
         let mut overlays = Vec::new();
-        for (output, size) in outputs {
+        for ((output, _), bitmap) in outputs.into_iter().zip(bitmaps) {
             let is_primary = output == primary;
             // the display that the bead flies in on, or drops on, finds out where from once it
             // has its size. on the other displays, a bead materializes
             let arrival = (!is_primary).then_some(Arrival::Materialised);
-            let (overlay, shown) = Overlay::open(
-                shell,
-                qh,
-                pictures,
-                look,
-                image.as_deref(),
-                (output, size),
-                is_primary,
-                arrival,
-                now,
-            )?;
-            if let Some(Err(problem)) = shown {
-                image_result = Some(Err(problem));
-            }
+            let overlay = Overlay::open(shell, qh, look, bitmap, output, is_primary, arrival, now)?;
             overlays.push(overlay);
         }
 
@@ -728,7 +729,7 @@ impl BreakScreen {
         qh: &QueueHandle<Desktop>,
         pictures: &mut Pictures,
         gl: &Gl,
-        now: f64,
+        clock: &Clock,
     ) {
         self.overlays.retain_mut(|overlay| {
             let gone = !shell.outputs.iter().any(|o| o.wl == overlay.output)
@@ -751,19 +752,24 @@ impl BreakScreen {
             .filter(|o| !self.overlays.iter().any(|overlay| overlay.output == o.wl))
             .map(|o| (o.wl.clone(), o.logical_size()))
             .collect();
-        for output in uncovered {
+        for (output, size) in uncovered {
+            let bitmap = self
+                .image
+                .as_deref()
+                .and_then(|path| pictures.softened(path, size));
+            // after the image, as when the break showed
+            let now = clock.now();
             let opened = Overlay::open(
                 shell,
                 qh,
-                pictures,
                 self.look,
-                self.image.as_deref(),
+                bitmap,
                 output,
                 false,
                 Some(Arrival::Materialised),
                 now,
             );
-            if let Some((overlay, _)) = opened {
+            if let Some(overlay) = opened {
                 self.overlays.push(overlay);
             }
         }
@@ -803,31 +809,20 @@ impl BreakScreen {
 }
 
 impl Overlay {
-    /// a backdrop over all of `output`, bars too, and a content surface over the area that the
-    /// bars leave, which takes the keyboard when `primary`. the backdrop fades in from `now`.
-    /// the second value says whether the image showed, when there is one
+    /// a backdrop over all of `output`, bars too, with the softened image `bitmap`, and a
+    /// content surface over the area that the bars leave, which takes the keyboard when
+    /// `primary`. the backdrop fades in from `now`
     #[allow(clippy::too_many_arguments)]
     fn open(
         shell: &mut Shell,
         qh: &QueueHandle<Desktop>,
-        pictures: &mut Pictures,
         look: Look,
-        image: Option<&Path>,
-        (output, size): (WlOutput, (u32, u32)),
+        bitmap: Option<image::RgbaImage>,
+        output: WlOutput,
         primary: bool,
         arrival: Option<Arrival>,
         now: f64,
-    ) -> Option<(Overlay, Option<Result<(), String>>)> {
-        let mut shown = None;
-        let bitmap = image.and_then(|path| {
-            let soft = pictures.softened(path, size);
-            shown = Some(
-                soft.as_ref()
-                    .map(|_| ())
-                    .ok_or_else(|| format!("can't show {} as an image", path.display())),
-            );
-            soft
-        });
+    ) -> Option<Overlay> {
         let backdrop = shell.create(
             qh,
             Spec {
@@ -886,7 +881,7 @@ impl Overlay {
             bitmap,
             image: None,
         };
-        Some((overlay, shown))
+        Some(overlay)
     }
 
     /// lets go of its textures
