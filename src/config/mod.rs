@@ -498,7 +498,8 @@ fn sound(name: String, home: Option<&Path>) -> Result<Option<String>, String> {
 }
 
 /// the sounds omma makes itself, which need no sound theme. they have the names of the macOS
-/// sounds that they replace, so one config works on both
+/// sounds that they replace, so the default sounds work on both. another macOS sound is an
+/// error on Linux
 #[cfg(not(target_os = "macos"))]
 pub const BUILT_IN_SOUNDS: [&str; 2] = ["Tink", "Glass"];
 

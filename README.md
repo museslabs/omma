@@ -232,7 +232,9 @@ turns the warning off. You can grab the bead and swing it.
 
 A Wayland app cannot find where its tray icon is. On Linux, the bead hangs from
 the bottom of the bar at the top right of the display in use, where a tray
-usually is.
+usually is. A Wayland app also learns where the pointer is only while the
+pointer is over one of its windows. On Linux, the eyes of the bead follow the
+pointer only while it is over the warning.
 
 The break screen covers every display. It shows the name of the break and a
 countdown in a bead. The color of the bead drains as the break runs. The screen
@@ -250,7 +252,8 @@ A sound plays when the warning shows and when a break runs to its end. The
 `[sounds]` table of the config picks the sounds. On macOS, a sound is a system
 sound by name, such as `Tink`. On Linux, `Tink` and `Glass` are built in. Any
 other name is a sound from the freedesktop theme, such as `bell` or `complete`,
-or a sound that you add to `~/.local/share/sounds`.
+or a sound that you add to `~/.local/share/sounds`. So on Linux, another macOS
+name, such as `Ping`, is a config error unless you add a sound with that name.
 
 ### The menu
 
@@ -370,6 +373,11 @@ shortcuts that work from any app while the warning shows, because the warning
 never takes focus. Each one needs `cmd` or `ctrl`, for example
 `"cmd+shift+option+space"`.
 
+On macOS, omma takes the keys only while the warning shows. On Linux, the
+desktop holds them all the time, because it can ask you to confirm each new
+binding. While no warning shows, they do nothing, and other apps do not get
+them.
+
 On Linux, `super` is another name for `cmd`, and both work. omma gets the
 shortcuts from the desktop portal, which needs [the desktop file](#the-desktop-file).
 KDE asks you to confirm the shortcuts. Hyprland lists them as
@@ -413,7 +421,9 @@ computer never starts a break as soon as it wakes.
 On Linux, smart pause needs a compositor with the `ext-idle-notify` protocol,
 which most compositors have. Without it, the menu shows a ⚠ item. As on macOS,
 smart pause looks only at your input. A video that keeps the screen awake does
-not stop omma from seeing that you are away.
+not stop omma from seeing that you are away. A compositor that has only the
+first version of `ext-idle-notify` cannot tell omma about input alone. There, a
+video that keeps the screen awake also keeps smart pause from starting.
 
 ### Do not disturb
 
@@ -441,11 +451,14 @@ Zoom is running", while omma waits for the next break.
   they match part of the app ID of a window. `apps_running` also matches part of
   the name of one of your processes.
 - `window_titles` holds a break back while a window on screen has a matching
-  title. Minimized windows and hidden apps do not count. Each entry is a regular
-  expression that ignores case. A plain word matches anywhere in a title, so
-  `"Plain"` also matches "explain". A TOML literal string with word boundaries,
-  `'\bPlain\b'`, matches the word alone. A browser window shows only the title
-  of its active tab.
+  title. Minimized windows and hidden apps do not count. On Linux, windows on
+  other workspaces count too, because the compositor does not say which
+  workspace a window is on. With only `ext-foreign-toplevel-list`, minimized
+  windows count too, because that protocol does not say which windows are
+  minimized. Each entry is a regular expression that ignores case. A plain word
+  matches anywhere in a title, so `"Plain"` also matches "explain". A TOML
+  literal string with word boundaries, `'\bPlain\b'`, matches the word alone. A
+  browser window shows only the title of its active tab.
 - On macOS, each request that omma sends to an app stops after 0.25 s. An app
   that hangs, or that answers more slowly, counts as having no matching window.
   On Linux, the compositor answers for all apps at once.

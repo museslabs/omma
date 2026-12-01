@@ -10,15 +10,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 - omma runs on Linux, on Wayland compositors with the layer-shell protocol, such
   as Hyprland, Sway, niri, river and KDE Plasma.
 - On Linux, the tray icon and its menu use StatusNotifierItem.
-- On Linux, the warning and the break screen look and move as they do on macOS.
-  OpenGL ES draws them. If the compositor blurs what is behind a surface, they
-  are glass. If not, they are darker.
+- On Linux, the warning and the break screen look and move as they do on macOS,
+  with two limits of Wayland: the bead hangs at the top right of the display,
+  not from the tray icon, and its eyes follow the pointer only while the
+  pointer is over the warning. OpenGL ES draws them. If the compositor blurs
+  what is behind a surface, they are glass. If not, they are darker.
 - On Linux, smart pause uses the idle notifications of the compositor, and the
   window rules use its list of windows.
 - On Linux, omma follows the dark, high-contrast and reduced-motion settings of
   the desktop portal.
-- `Tink` and `Glass` are built-in sounds on Linux, so one config works on both
-  systems.
+- `Tink` and `Glass` are built-in sounds on Linux, so the default sounds work on
+  both systems. Another macOS sound, such as `Ping`, is a config error on
+  Linux.
 - On Linux, the global shortcuts of the warning use the desktop portal. The
   portal needs the desktop file in `linux/`.
 - `linux/omma.service` is a systemd user service that starts omma with the
