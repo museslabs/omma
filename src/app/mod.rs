@@ -30,7 +30,7 @@ pub const SLOW_TICK: Duration = Duration::from_secs(1);
 const CONFIG_POLL: Duration = Duration::from_secs(1);
 /// the config error, do-not-disturb and problem items show at most this many characters.
 /// their tooltips show the whole text
-const MENU_CHARS: usize = 72;
+pub const MENU_CHARS: usize = 72;
 /// the docs, from their first page
 pub const HELP_URL: &str = "https://museslabs.org/docs/omma/introduction/";
 /// the Pause submenu: each item and its length in seconds, where 0 lasts until midnight
@@ -153,9 +153,6 @@ pub enum Action {
 /// the platform's widgets and system services. `App` calls these only from the thread that
 /// runs the platform's event loop
 pub trait Ui {
-    /// what the menu says when a window rule lacks the access it needs
-    const WINDOW_ACCESS_PROBLEM: &'static str;
-
     /// time since the last keyboard or pointer input to any app
     fn idle_time(&mut self, now: SystemTime) -> Duration;
     /// the first do-not-disturb rule that holds now
@@ -167,6 +164,8 @@ pub trait Ui {
     fn has_window_access(&mut self, dnd: &DoNotDisturb) -> bool;
     /// asks for it, on a system that has a way to ask
     fn request_window_access(&mut self);
+    /// what the menu says when the rules in `dnd` lack the access they need
+    fn window_access_problem(&self, dnd: &DoNotDisturb) -> String;
     /// `sound` is what the config checked: a name or a file, as the platform plays it
     fn play_sound(&mut self, sound: &str);
     /// false when the user asked the system to reduce motion
@@ -740,7 +739,7 @@ impl<U: Ui> App<U> {
     fn check_window_access(&mut self) {
         let dnd = &self.config.do_not_disturb;
         let missing = self.ui.needs_window_access(dnd) && !self.ui.has_window_access(dnd);
-        let problem = missing.then(|| U::WINDOW_ACCESS_PROBLEM.to_owned());
+        let problem = missing.then(|| self.ui.window_access_problem(dnd));
         set_problem(&mut self.problems.window_access, problem);
     }
 }

@@ -50,6 +50,11 @@ impl Toplevels {
         }
     }
 
+    /// what the menu says about the rules in `dnd` that cannot work here
+    pub fn access_problem(&self, dnd: &DoNotDisturb) -> String {
+        access_problem(dnd, self.wlr.is_some(), self.ext.is_some())
+    }
+
     /// the windows to go by: the wlr protocol's when the compositor has it
     fn windows(&self) -> impl Iterator<Item = &Window> {
         let wlr = self.wlr.is_some();
@@ -88,6 +93,35 @@ impl Toplevels {
             .filter(|window| !window.minimized)
             .find(|window| dnd.window_titles.iter().any(|p| p.is_match(&window.title)))
             .map(|window| Reason::Window(window.title.clone()))
+    }
+}
+
+/// the rules in `dnd` that cannot work with the protocols the compositor has, and what they
+/// need. it names only those rules, and fits in a menu item, since a Linux tray menu shows no
+/// tooltip with the rest
+fn access_problem(dnd: &DoNotDisturb, wlr: bool, ext: bool) -> String {
+    let mut rules = Vec::new();
+    if !wlr && dnd.fullscreen {
+        rules.push("fullscreen");
+    }
+    if !wlr && !dnd.apps_in_front.is_empty() {
+        rules.push("apps_in_front");
+    }
+    // the ext protocol lists titles too
+    let titles = !wlr && !ext && !dnd.window_titles.is_empty();
+    if titles {
+        rules.push("window_titles");
+    }
+    let named = match rules.as_slice() {
+        [] => return "a window rule can't work with this compositor".into(),
+        [one] => (*one).to_owned(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    };
+    if titles {
+        format!("can't list windows for {named}")
+    } else {
+        let need = if rules.len() == 1 { "needs" } else { "need" };
+        format!("{named} {need} wlr-foreign-toplevel-management")
     }
 }
 
@@ -255,6 +289,59 @@ impl Dispatch<ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1, ()> fo
             Event::Title { title } => window.title = title,
             Event::AppId { app_id } => window.app_id = app_id,
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules(fullscreen: bool, in_front: bool, titles: bool) -> DoNotDisturb {
+        let mut dnd = DoNotDisturb {
+            fullscreen,
+            ..DoNotDisturb::default()
+        };
+        if in_front {
+            dnd.apps_in_front = vec!["zoom".to_owned().try_into().unwrap()];
+        }
+        if titles {
+            dnd.window_titles = vec!["Meeting".to_owned().try_into().unwrap()];
+        }
+        dnd
+    }
+
+    #[test]
+    fn a_missing_protocol_names_only_the_rules_it_stops() {
+        // the ext protocol is enough for titles
+        assert_eq!(
+            access_problem(&rules(true, false, true), false, true),
+            "fullscreen needs wlr-foreign-toplevel-management"
+        );
+        assert_eq!(
+            access_problem(&rules(true, true, true), false, true),
+            "fullscreen and apps_in_front need wlr-foreign-toplevel-management"
+        );
+        assert_eq!(
+            access_problem(&rules(false, false, true), false, false),
+            "can't list windows for window_titles"
+        );
+        assert_eq!(
+            access_problem(&rules(true, true, true), false, false),
+            "can't list windows for fullscreen, apps_in_front and window_titles"
+        );
+    }
+
+    #[test]
+    fn each_problem_fits_in_a_menu_item() {
+        for wlr in [false, true] {
+            for ext in [false, true] {
+                for mask in 0..8 {
+                    let dnd = rules(mask & 1 != 0, mask & 2 != 0, mask & 4 != 0);
+                    let text = access_problem(&dnd, wlr, ext);
+                    assert!(text.chars().count() <= crate::app::MENU_CHARS, "{text}");
+                }
+            }
         }
     }
 }

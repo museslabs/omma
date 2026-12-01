@@ -425,9 +425,6 @@ impl MacUi {
 }
 
 impl Ui for MacUi {
-    const WINDOW_ACCESS_PROBLEM: &'static str =
-        "the fullscreen and window-title rules need Accessibility permission";
-
     /// needs no permission
     fn idle_time(&mut self, _now: SystemTime) -> Duration {
         let secs = CGEventSource::seconds_since_last_event_type(
@@ -452,6 +449,10 @@ impl Ui for MacUi {
 
     fn request_window_access(&mut self) {
         activity::request_accessibility();
+    }
+
+    fn window_access_problem(&self, _dnd: &DoNotDisturb) -> String {
+        "the fullscreen and window-title rules need Accessibility permission".into()
     }
 
     fn play_sound(&mut self, sound: &str) {

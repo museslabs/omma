@@ -346,9 +346,6 @@ impl Desktop {
 }
 
 impl Ui for Desktop {
-    const WINDOW_ACCESS_PROBLEM: &'static str =
-        "fullscreen, window_titles and apps_in_front need wlr-foreign-toplevel-management";
-
     fn idle_time(&mut self, now: SystemTime) -> Duration {
         self.idle.idle_time(now)
     }
@@ -367,6 +364,10 @@ impl Ui for Desktop {
 
     /// there is nothing to grant: the compositor offers the protocol or does not
     fn request_window_access(&mut self) {}
+
+    fn window_access_problem(&self, dnd: &DoNotDisturb) -> String {
+        self.toplevels.access_problem(dnd)
+    }
 
     fn play_sound(&mut self, sound: &str) {
         sound::play(sound);
