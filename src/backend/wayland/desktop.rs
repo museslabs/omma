@@ -276,6 +276,7 @@ impl Desktop {
                 continue;
             }
             scene.advance(t);
+            scene.update_blur(shell, qh, t);
             scene.update_input(shell, qh);
             let surface = shell.get_mut(id).expect("checked above");
             if let Err(e) = surface.render(id, gl, qh, |gl| scene.draw(gl, fonts, t)) {

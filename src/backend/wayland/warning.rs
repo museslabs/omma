@@ -109,6 +109,8 @@ pub struct Warning {
     last_frame: Option<f64>,
     /// the input region last set, so it changes only when the bead moves
     input: Option<[i32; 4]>,
+    /// whether the compositor blurs what is behind the capsule now
+    frosted: bool,
 }
 
 impl Warning {
@@ -217,6 +219,7 @@ impl Warning {
             pressed: None,
             last_frame: None,
             input: None,
+            frosted: false,
         };
         if !animate {
             // reduced motion: both fade up where they are, and the bead hangs still
@@ -260,9 +263,6 @@ impl Warning {
             warning.swing.free = true;
             warning.swing.omega = DROP_KICK;
             warning.bead.blink(now);
-        }
-        if shell.can_blur() && !look.solid {
-            shell.set_blur(qh, surface, &rounded_rects(capsule, CAPSULE_RADIUS));
         }
         Some(warning)
     }
@@ -448,6 +448,27 @@ impl Warning {
 
     /// the pointer goes through everywhere but the capsule and, while it can be grabbed, the
     /// bead
+    /// the compositor's blur can only be on or off, so it comes on once the capsule is half
+    /// faded in, and goes once it is half faded out
+    pub fn update_blur(
+        &mut self,
+        shell: &mut Shell,
+        qh: &wayland_client::QueueHandle<super::desktop::Desktop>,
+        t: f64,
+    ) {
+        let frosted = self.look.blurred && !self.look.solid && self.capsule_opacity.at(t) >= 0.5;
+        if frosted == self.frosted {
+            return;
+        }
+        self.frosted = frosted;
+        let rects = if frosted {
+            rounded_rects(self.capsule, CAPSULE_RADIUS)
+        } else {
+            Vec::new()
+        };
+        shell.set_blur(qh, self.surface, &rects);
+    }
+
     pub fn update_input(
         &mut self,
         shell: &Shell,
