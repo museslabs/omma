@@ -439,7 +439,7 @@ Zoom is running", while omma waits for the next break.
 - `apps_running` and `apps_in_front` match part of the name or the bundle ID of
   an app, and ignore case. `"zoom"` matches when Zoom is open at all. On Linux,
   they match part of the app ID of a window. `apps_running` also matches part of
-  the name of a process.
+  the name of one of your processes.
 - `window_titles` holds a break back while a window on screen has a matching
   title. Minimized windows and hidden apps do not count. Each entry is a regular
   expression that ignores case. A plain word matches anywhere in a title, so

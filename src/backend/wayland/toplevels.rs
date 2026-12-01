@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use wayland_client::protocol::wl_output::WlOutput;
@@ -144,8 +145,11 @@ fn app_name(window: &Window) -> String {
     }
 }
 
-/// the name of the first process a rule matches, by its command or the program it runs
+/// the name of the first of the user's processes that a rule matches, by its command or the
+/// program it runs. the processes of other users, such as system daemons, do not count, as
+/// macOS counts only the apps of the user
 fn running_process(rules: &[crate::config::AppName]) -> Option<String> {
+    let user = fs::metadata("/proc/self").ok()?.uid();
     let entries = fs::read_dir("/proc").ok()?;
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -153,6 +157,9 @@ fn running_process(rules: &[crate::config::AppName]) -> Option<String> {
             continue;
         }
         let dir = entry.path();
+        if fs::metadata(&dir).map(|m| m.uid()).ok() != Some(user) {
+            continue;
+        }
         let comm = read_trimmed(&dir.join("comm"));
         let program = fs::read(dir.join("cmdline"))
             .ok()
