@@ -4,8 +4,6 @@
 
 use std::io::Write;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
-use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, SystemTime};
@@ -543,32 +541,5 @@ impl Ui for Desktop {
 
     fn set_fast_ticks(&mut self, fast: bool) {
         self.tick = if fast { app::FAST_TICK } else { SLOW_TICK };
-    }
-}
-
-/// opens `target`, a file or a link, in the app the desktop has for it
-pub fn open(target: &str) {
-    let target = target.to_owned();
-    let spawned = std::thread::Builder::new()
-        .name("omma-open".into())
-        .spawn(move || {
-            let opened = Command::new("xdg-open")
-                .arg(&target)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .status();
-            if !opened.is_ok_and(|status| status.success()) {
-                log!("can't open {target}: is xdg-open installed?");
-            }
-        });
-    if let Err(e) = spawned {
-        log!("can't open a file: {e}");
-    }
-}
-
-/// opens the config file, created from the defaults first when it is gone
-pub fn open_config(path: &Path) {
-    if app::ensure_config_file(path) {
-        open(&path.to_string_lossy());
     }
 }

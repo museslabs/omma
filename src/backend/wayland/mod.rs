@@ -12,6 +12,7 @@ mod gl;
 mod icons;
 mod idle;
 mod input;
+mod open;
 mod picture;
 mod portal;
 mod sound;
@@ -154,8 +155,8 @@ fn run_loop(
 fn handle(app: &mut App<Desktop>, message: Message) {
     match message {
         Message::Act(action) => app.act(SystemTime::now(), action),
-        Message::OpenConfig => desktop::open_config(app.config_path()),
-        Message::OpenHelp => desktop::open(HELP_URL),
+        Message::OpenConfig => open::open_config(app.config_path()),
+        Message::OpenHelp => open::open(HELP_URL),
         Message::Appearance(appearance) => app.ui.set_appearance(appearance),
         Message::Shortcut(key) => {
             app.ui.shortcuts.pressed(key);

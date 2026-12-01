@@ -73,7 +73,8 @@ omma is a single binary with no Dock icon, not an app bundle. Put it on your
 `PATH` to run it as `omma`.
 
 On Linux, omma plays its sounds with `pw-play`, `paplay` or `aplay`, whichever is
-installed. It opens files and links with `xdg-open`.
+installed. It opens files and links with `xdg-open`. If no app opens the config
+file, omma opens it in your app for plain text, or else opens its folder.
 
 ## Setup
 

@@ -3,7 +3,6 @@
 //! and sends what it hears to the event loop.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -423,22 +422,10 @@ impl Link {
 /// when omma's desktop file last changed, in the folders where the portal looks for it. None
 /// when there is none
 fn desktop_file() -> Option<SystemTime> {
-    let absolute = |dir: PathBuf| dir.is_absolute().then_some(dir);
-    let data_home = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .and_then(absolute)
-        .or_else(|| std::env::home_dir().map(|home| home.join(".local/share")));
-    let data_dirs = std::env::var("XDG_DATA_DIRS")
-        .ok()
-        .filter(|dirs| !dirs.is_empty())
-        .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
-    data_home
-        .into_iter()
-        .chain(data_dirs.split(':').map(PathBuf::from).filter_map(absolute))
-        .find_map(|dir| {
-            let file = dir.join("applications").join(format!("{APP_ID}.desktop"));
-            std::fs::metadata(file).and_then(|m| m.modified()).ok()
-        })
+    super::open::data_dirs().into_iter().find_map(|dir| {
+        let file = dir.join("applications").join(format!("{APP_ID}.desktop"));
+        std::fs::metadata(file).and_then(|m| m.modified()).ok()
+    })
 }
 
 /// registers omma's app id with the portal, which a portal needs before it gives global
