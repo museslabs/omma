@@ -109,12 +109,6 @@ fn spec(state: &xkb::State, keycode: u32) -> Option<KeySpec> {
     let code = xkb::Keycode::new(keycode + 8);
     let sym = state.key_get_one_sym(code);
     let active = |name: &str| state.mod_name_is_active(name, xkb::STATE_MODS_EFFECTIVE);
-    let mods = Mods {
-        ctrl: active(xkb::MOD_NAME_CTRL),
-        alt: active(xkb::MOD_NAME_ALT),
-        shift: active(xkb::MOD_NAME_SHIFT),
-        cmd: active(xkb::MOD_NAME_LOGO),
-    };
     use xkb::keysyms;
     let key = match sym.raw() {
         keysyms::KEY_Escape => Key::Escape,
@@ -126,6 +120,19 @@ fn spec(state: &xkb::State, keycode: u32) -> Option<KeySpec> {
             let c = sym.key_char().filter(|c| !c.is_control())?;
             Key::Char(c.to_lowercase().next().unwrap_or(c))
         }
+    };
+    // a shortcut spells a symbol such as ? as the character, without the shift that the
+    // layout needs to type it. a letter keeps its shift, as in shift+s
+    let shift_typed_it = || {
+        let shift = state.get_keymap().mod_get_index(xkb::MOD_NAME_SHIFT);
+        state.mod_index_is_consumed(code, shift)
+    };
+    let symbol = matches!(key, Key::Char(c) if c.to_uppercase().eq([c]));
+    let mods = Mods {
+        ctrl: active(xkb::MOD_NAME_CTRL),
+        alt: active(xkb::MOD_NAME_ALT),
+        shift: active(xkb::MOD_NAME_SHIFT) && !(symbol && shift_typed_it()),
+        cmd: active(xkb::MOD_NAME_LOGO),
     };
     Some(KeySpec { key, mods })
 }
@@ -319,6 +326,8 @@ mod tests {
     /// Linux key codes of the keys the tests press
     const KEY_S: u32 = 31;
     const KEY_ESC: u32 = 1;
+    const KEY_SLASH: u32 = 53;
+    const KEY_1: u32 = 2;
 
     /// a "us" keymap's state, with the named modifiers held
     fn us(held: &[&str]) -> xkb::State {
@@ -351,6 +360,19 @@ mod tests {
             spec(&us(&[xkb::MOD_NAME_CTRL, xkb::MOD_NAME_SHIFT]), KEY_S),
             Some("ctrl+shift+s".parse().unwrap())
         );
+    }
+
+    #[test]
+    fn a_symbol_that_needs_shift_is_spelled_without_it() {
+        let shift = us(&[xkb::MOD_NAME_SHIFT]);
+        assert_eq!(spec(&shift, KEY_SLASH), Some("?".parse().unwrap()));
+        assert_eq!(spec(&shift, KEY_1), Some("!".parse().unwrap()));
+        assert_eq!(
+            spec(&us(&[xkb::MOD_NAME_CTRL, xkb::MOD_NAME_SHIFT]), KEY_SLASH),
+            Some("ctrl+?".parse().unwrap())
+        );
+        // shift that does not change the key still counts
+        assert_eq!(spec(&shift, KEY_ESC), Some("shift+escape".parse().unwrap()));
     }
 
     #[test]
