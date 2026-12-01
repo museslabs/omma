@@ -35,8 +35,8 @@ use objc2_foundation::{
 use super::Backend;
 use crate::app::dnd::Reason;
 use crate::app::{
-    self, Action, App, Built, Buttons, FAST_TICK, HELP_URL, MenuLine, PAUSES, SLOW_TICK, TrayIcon,
-    Ui, WarningKey,
+    self, Action, App, Built, Buttons, FAST_TICK, HELP_URL, MenuLine, PAUSES, PROBLEMS, SLOW_TICK,
+    TrayIcon, Ui, WarningKey,
 };
 use crate::config::{Config, ConfigError, DoNotDisturb, KeySpec};
 use crate::ipc::Server;
@@ -131,7 +131,7 @@ struct MacUi {
     /// while the config is fine
     config_error_items: Option<[Retained<NSMenuItem>; 2]>,
     /// one per `Problems` slot, hidden while that slot is empty
-    problem_items: Option<[Retained<NSMenuItem>; 3]>,
+    problem_items: Option<[Retained<NSMenuItem>; PROBLEMS]>,
     break_screen: BreakScreen,
     pre_break_dialog: PreBreakDialog,
     /// the warning's global shortcuts, held while it shows
@@ -306,6 +306,8 @@ impl MacUi {
             self.add_item(&menu, "", sel!(openConfig:), target),
             self.add_item(&menu, "", sel!(openConfig:), target),
             self.add_item(&menu, "", sel!(openAccessibilitySettings:), target),
+            // smart pause always works on macOS, so this one stays hidden
+            self.add_item(&menu, "", sel!(openHelp:), target),
         ];
         for item in &problems {
             item.setHidden(true);
@@ -567,7 +569,7 @@ impl Ui for MacUi {
         show_line(detail, error.map(|(_, line)| line));
     }
 
-    fn set_problems(&mut self, lines: &[Option<MenuLine>; 3]) {
+    fn set_problems(&mut self, lines: &[Option<MenuLine>; PROBLEMS]) {
         if let Some(items) = &self.problem_items {
             for (item, line) in items.iter().zip(lines) {
                 show_line(item, line.as_ref());

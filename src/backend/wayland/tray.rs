@@ -8,7 +8,7 @@ use ksni::{Icon, MenuItem, ToolTip};
 
 use super::desktop::{Message, Waker};
 use super::icons;
-use crate::app::{Action, MenuLine, PAUSES, TrayIcon};
+use crate::app::{Action, MenuLine, PAUSES, PROBLEMS, TrayIcon};
 use crate::queue::BreakType;
 
 /// what the menu shows. ksni builds the menu from it whenever it changes
@@ -17,7 +17,7 @@ struct Model {
     suppressed: Option<MenuLine>,
     enabled: bool,
     config_error: Option<(String, MenuLine)>,
-    problems: [Option<MenuLine>; 3],
+    problems: [Option<MenuLine>; PROBLEMS],
     icon: TrayIcon,
     dark: bool,
     pixels: Vec<Icon>,
@@ -98,7 +98,7 @@ impl ksni::Tray for Model {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let [image, shortcuts, access] = &self.problems;
+        let [image, shortcuts, access, smart_pause] = &self.problems;
         let mut items = vec![
             label(&self.status),
             StandardItem {
@@ -130,6 +130,7 @@ impl ksni::Tray for Model {
             line(image.as_ref(), send(|| Message::OpenConfig)),
             line(shortcuts.as_ref(), send(|| Message::OpenConfig)),
             line(access.as_ref(), send(|| Message::OpenHelp)),
+            line(smart_pause.as_ref(), send(|| Message::OpenHelp)),
             MenuItem::Separator,
             item("Take a break now", act(Action::TakeBreak(None))),
             item(
@@ -229,7 +230,7 @@ impl Tray {
         self.update(|model| model.config_error = error);
     }
 
-    pub fn set_problems(&self, lines: &[Option<MenuLine>; 3]) {
+    pub fn set_problems(&self, lines: &[Option<MenuLine>; PROBLEMS]) {
         let lines = lines.clone();
         self.update(|model| model.problems = lines);
     }

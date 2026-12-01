@@ -98,16 +98,27 @@ pub struct Problems {
     pub shortcuts: Option<String>,
     /// a window rule is on without the access it needs
     pub window_access: Option<String>,
+    /// smart pause is on, but the system cannot tell omma how long the user is idle
+    pub smart_pause: Option<String>,
 }
+
+/// how many problems the menu has an item for
+pub const PROBLEMS: usize = 4;
 
 impl Problems {
     /// in the order of their menu items
-    fn slots(&self) -> [Option<&str>; 3] {
-        [&self.image, &self.shortcuts, &self.window_access].map(Option::as_deref)
+    fn slots(&self) -> [Option<&str>; PROBLEMS] {
+        [
+            &self.image,
+            &self.shortcuts,
+            &self.window_access,
+            &self.smart_pause,
+        ]
+        .map(Option::as_deref)
     }
 
     /// each slot as a menu item, None where there is no problem
-    pub fn lines(&self) -> [Option<MenuLine>; 3] {
+    pub fn lines(&self) -> [Option<MenuLine>; PROBLEMS] {
         self.slots().map(|problem| {
             problem.map(|text| MenuLine {
                 title: format!("⚠ {}", shorten(&capitalized(text), MENU_CHARS)),
@@ -166,6 +177,10 @@ pub trait Ui {
     fn request_window_access(&mut self);
     /// what the menu says when the rules in `dnd` lack the access they need
     fn window_access_problem(&self, dnd: &DoNotDisturb) -> String;
+    /// why smart pause cannot work on this system, if it cannot
+    fn smart_pause_problem(&self) -> Option<String> {
+        None
+    }
     /// `sound` is what the config checked: a name or a file, as the platform plays it
     fn play_sound(&mut self, sound: &str);
     /// false when the user asked the system to reduce motion
@@ -206,7 +221,7 @@ pub trait Ui {
     /// a heading and the error, hidden for None
     fn set_config_error(&mut self, error: Option<(&str, &MenuLine)>);
     /// one item per `Problems` slot, hidden where there is no problem
-    fn set_problems(&mut self, lines: &[Option<MenuLine>; 3]);
+    fn set_problems(&mut self, lines: &[Option<MenuLine>; PROBLEMS]);
     fn set_tray_icon(&mut self, icon: TrayIcon);
     /// ticks every `FAST_TICK` while true, else every `SLOW_TICK`
     fn set_fast_ticks(&mut self, fast: bool);
@@ -282,6 +297,7 @@ impl<U: Ui> App<U> {
             quitting: Vec::new(),
         };
         app.check_window_access();
+        app.check_smart_pause();
         app
     }
 
@@ -734,6 +750,13 @@ impl<U: Ui> App<U> {
         self.config = new;
         self.problems.image = None;
         self.check_window_access();
+        self.check_smart_pause();
+    }
+
+    fn check_smart_pause(&mut self) {
+        let on = self.config.schedule.idle_threshold.is_some();
+        let problem = on.then(|| self.ui.smart_pause_problem()).flatten();
+        set_problem(&mut self.problems.smart_pause, problem);
     }
 
     fn check_window_access(&mut self) {
@@ -837,8 +860,9 @@ mod tests {
             image: Some("can't show it".into()),
             shortcuts: None,
             window_access: Some(long.clone()),
+            smart_pause: None,
         };
-        let [image, shortcuts, access] = problems.lines();
+        let [image, shortcuts, access, smart_pause] = problems.lines();
         assert_eq!(
             image,
             Some(MenuLine {
@@ -847,6 +871,7 @@ mod tests {
             })
         );
         assert_eq!(shortcuts, None);
+        assert_eq!(smart_pause, None);
         let access = access.unwrap();
         assert_eq!(access.tooltip, long);
         assert!(access.title.ends_with('…'));

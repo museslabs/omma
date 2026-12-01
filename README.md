@@ -309,6 +309,8 @@ have no tooltips. The menu lists these problems:
   Click it to open the Accessibility list in System Settings.
 - On Linux, a window rule that the compositor cannot support. Click it to open
   the docs.
+- On Linux, smart pause on a compositor without `ext-idle-notify`. Click it to
+  open the docs.
 
 `omma --status` lists the problems too, and omma writes each one to stderr.
 
@@ -408,9 +410,9 @@ as a long break counts as a long break. Sleep counts as time away too, and the
 computer never starts a break as soon as it wakes.
 
 On Linux, smart pause needs a compositor with the `ext-idle-notify` protocol,
-which most compositors have. As on macOS, smart pause looks only at your input.
-A video that keeps the screen awake does not stop omma from seeing that you are
-away.
+which most compositors have. Without it, the menu shows a ⚠ item. As on macOS,
+smart pause looks only at your input. A video that keeps the screen awake does
+not stop omma from seeing that you are away.
 
 ### Do not disturb
 

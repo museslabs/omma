@@ -29,7 +29,7 @@ use super::warning::{HandOff, Warning};
 use super::wl::Shell;
 use crate::app::dnd::Reason;
 use crate::app::{
-    self, Action, Built, Button, Buttons, MenuLine, SLOW_TICK, TrayIcon, Ui, WarningKey,
+    self, Action, Built, Button, Buttons, MenuLine, PROBLEMS, SLOW_TICK, TrayIcon, Ui, WarningKey,
 };
 use crate::config::{Config, DoNotDisturb, KeySpec};
 use crate::queue::Break;
@@ -166,9 +166,6 @@ impl Desktop {
             .context("read the outputs and the seat")?;
         if desktop.shell.layer_shell.is_none() || desktop.shell.compositor.is_none() {
             bail!(super::NO_LAYER_SHELL);
-        }
-        if !desktop.idle.available() {
-            log!("smart pause can't work: the compositor has no ext-idle-notify protocol");
         }
         portal::watch_appearance(waker);
         Ok((desktop, queue, rx, wake_read))
@@ -370,6 +367,11 @@ impl Ui for Desktop {
         self.toplevels.access_problem(dnd)
     }
 
+    fn smart_pause_problem(&self) -> Option<String> {
+        let missing = !self.idle.available();
+        missing.then(|| "smart pause needs a compositor with ext-idle-notify".into())
+    }
+
     fn play_sound(&mut self, sound: &str) {
         sound::play(sound);
     }
@@ -528,7 +530,7 @@ impl Ui for Desktop {
         self.tray.set_config_error(error);
     }
 
-    fn set_problems(&mut self, lines: &[Option<MenuLine>; 3]) {
+    fn set_problems(&mut self, lines: &[Option<MenuLine>; PROBLEMS]) {
         self.tray.set_problems(lines);
     }
 
