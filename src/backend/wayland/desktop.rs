@@ -476,6 +476,9 @@ impl Ui for Desktop {
         self.load_fonts();
         let look = self.look();
         let hand_off = self.hand_off.take();
+        // with no warning to fly in from, the bead drops on the display that the user is on:
+        // the one with the focused window, else the one the warning last showed on
+        let home = self.toplevels.focused_output().or(self.home.clone());
         let (screen, built) = BreakScreen::show(
             &mut self.shell,
             &self.qh,
@@ -485,7 +488,7 @@ impl Ui for Desktop {
             remaining,
             buttons,
             hand_off,
-            self.home.clone(),
+            home,
             &self.clock,
         )?;
         if let Some(old) = self.breaks.replace(screen) {

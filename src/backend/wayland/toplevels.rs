@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+use wayland_client::protocol::wl_output::WlOutput;
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, event_created_child};
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::{
     ext_foreign_toplevel_handle_v1, ext_foreign_toplevel_list_v1,
@@ -26,6 +27,8 @@ struct Window {
     minimized: bool,
     activated: bool,
     fullscreen: bool,
+    /// the displays it is on, from the wlr protocol
+    outputs: Vec<WlOutput>,
     /// from the wlr protocol, which has the states. the ext one has only titles and app ids
     wlr: bool,
 }
@@ -48,6 +51,14 @@ impl Toplevels {
         } else {
             true
         }
+    }
+
+    /// the display of the window that has focus, which the user is on. None without the wlr
+    /// protocol, which alone says where windows are
+    pub fn focused_output(&self) -> Option<WlOutput> {
+        self.windows()
+            .find(|window| window.wlr && window.activated)
+            .and_then(|window| window.outputs.first().cloned())
     }
 
     /// what the menu says about the rules in `dnd` that cannot work here
@@ -232,6 +243,8 @@ impl Dispatch<zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1, ()> 
                 window.activated = has(State::Activated);
                 window.fullscreen = has(State::Fullscreen);
             }
+            Event::OutputEnter { output } => window.outputs.push(output),
+            Event::OutputLeave { output } => window.outputs.retain(|o| *o != output),
             _ => {}
         }
     }
