@@ -1,6 +1,6 @@
 //! do-not-disturb. the app rules look at running and frontmost apps through NSWorkspace and
 //! need no permission. the fullscreen and window-title rules read other apps' windows through
-//! the Accessibility API, which the user grants
+//! the Accessibility API, which the user grants.
 
 use std::ptr::{self, NonNull};
 
@@ -17,12 +17,12 @@ use objc2_core_foundation::{
 use crate::app::dnd::{Reason, app_matches};
 use crate::config::{AppName, DoNotDisturb, TitlePattern};
 
-/// how long an Accessibility call waits for an app before it fails. without this limit, a hung
-/// app holds omma's main thread for the system default, about 6 s
+/// how long an Accessibility call waits for an app before it fails. a hung app would hold
+/// omma's main thread for the system's default, about 6 s.
 const AX_TIMEOUT_SECS: f32 = 0.25;
 
-/// the first rule that holds now. omma checks the permission for the window rules on each call,
-/// so a grant while omma runs takes effect at once
+/// the first rule that holds now. permission for the window rules is checked each time, so
+/// a grant while omma runs counts at once.
 pub fn should_suppress(dnd: &DoNotDisturb) -> Option<Reason> {
     let workspace = NSWorkspace::sharedWorkspace();
 
@@ -53,13 +53,13 @@ pub fn should_suppress(dnd: &DoNotDisturb) -> Option<Reason> {
     matching_title(&workspace, &dnd.window_titles).map(Reason::Window)
 }
 
-/// whether omma has Accessibility permission. it can change while omma runs
+/// whether omma has Accessibility permission. it can change while omma runs.
 pub fn is_trusted() -> bool {
     // SAFETY: no arguments
     unsafe { AXIsProcessTrusted() }
 }
 
-/// asks for Accessibility permission unless omma has it. the system's prompt does not block
+/// asks for Accessibility permission unless omma has it. the system's prompt doesn't block.
 pub fn request_accessibility() {
     // SAFETY: an immutable CFString that the framework exports
     let prompt = unsafe { kAXTrustedCheckOptionPrompt };
@@ -87,18 +87,19 @@ fn running_app_matches(app: &NSRunningApplication, rules: &[AppName]) -> bool {
     app_matches(rules, [name.as_str(), bundle_id.as_str()])
 }
 
-/// a timeout on the system-wide element applies to every element. omma sets it before each
-/// round of calls, because Apple does not document whether a timeout set before the user grants
-/// the permission holds
+/// caps every Accessibility call's wait. the timeout set on the system-wide element applies
+/// to every element. it's set before each round of calls, since Apple doesn't document
+/// whether a timeout set before the permission is granted holds.
 fn limit_ax_wait() {
     // SAFETY: no arguments
     let system = unsafe { AXUIElement::new_system_wide() };
-    // SAFETY: plain values. the call fails only for an invalid element or a negative timeout
+    // SAFETY: plain values. the call fails only for an invalid element or a negative timeout.
     let _ = unsafe { system.set_messaging_timeout(AX_TIMEOUT_SECS) };
 }
 
+/// the app's top-level accessibility element
 fn ax_app(app: &NSRunningApplication) -> CFRetained<AXUIElement> {
-    // SAFETY: the call takes any pid. calls on an element whose app is gone fail
+    // SAFETY: takes any pid; calls on an element whose app is gone just fail
     unsafe { AXUIElement::new_application(app.processIdentifier()) }
 }
 
@@ -116,7 +117,7 @@ fn attribute(element: &AXUIElement, name: &'static str) -> Option<CFRetained<CFT
     NonNull::new(value.cast_mut()).map(|value| unsafe { CFRetained::from_raw(value) })
 }
 
-/// the attribute, when its value is a `T`. another app supplies the value, so this checks its type
+/// the attribute, when its value is a `T`. another app supplies it, so its type is checked.
 fn attribute_as<T: ConcreteType>(
     element: &AXUIElement,
     name: &'static str,
@@ -133,8 +134,8 @@ fn fullscreen_app(workspace: &NSWorkspace) -> Option<Retained<NSRunningApplicati
         .then_some(front)
 }
 
-/// the first title a pattern matches, of a window on screen: one that is not minimized, of
-/// an app that is not hidden
+/// the first title a pattern matches, of a window on screen: one that isn't minimized, of
+/// an app that isn't hidden
 fn matching_title(workspace: &NSWorkspace, patterns: &[TitlePattern]) -> Option<String> {
     if patterns.is_empty() {
         return None;
@@ -151,7 +152,7 @@ fn matching_title(workspace: &NSWorkspace, patterns: &[TitlePattern]) -> Option<
             let title = attribute_as::<CFString>(&window, "AXTitle")?.to_string();
             let minimized =
                 || attribute_as::<CFBoolean>(&window, "AXMinimized").is_some_and(|m| m.as_bool());
-            // only a matching window gets the minimized query, which keeps the calls few
+            // minimized is asked only of a matching window, which keeps the calls few
             (patterns.iter().any(|p| p.is_match(&title)) && !minimized()).then_some(title)
         })
 }

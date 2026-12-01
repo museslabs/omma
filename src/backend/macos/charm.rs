@@ -1,8 +1,8 @@
-//! the warning's bead, which hangs on its thread off the menu bar icon. it swings like a
-//! pendulum on a display link. when the user grabs it, it follows the pointer. when the user
-//! lets go, the swing keeps the release velocity. its inner rings lean toward the pointer, as if
-//! it watched you. the menu bar is a wall. when the bead presses against it, the bead's top
-//! flattens like the top of a drop of liquid, and its eye narrows in annoyance
+//! the warning's bead on its thread, hanging off the menu-bar icon. it swings like a
+//! pendulum on a display link: grab it and it follows the pointer, let go and the swing keeps
+//! the release velocity. its inner rings lean toward the pointer, as if it watched you. the
+//! menu bar is a wall. pressed against it, the bead's top flattens like a drop of liquid's,
+//! and its eye narrows in annoyance.
 
 use std::cell::RefCell;
 
@@ -35,18 +35,18 @@ pub struct Swing {
     thread: Retained<CALayer>,
     /// where the thread hangs from, in the view
     pivot: NSPoint,
-    /// from the pivot to the bead's center
+    /// from the pivot to the bead's centre
     length: f64,
     /// the angle, either side, at which the bead's top meets the menu bar. the pivot hangs
     /// on the bar's bottom edge, the view's top
     wall: f64,
-    /// where the swing has the bead, which, past `wall`, presses into the bar
+    /// where the swing has the bead, which past `wall` is pressed into the bar
     theta: f64,
     omega: f64,
-    /// how many points the bead's top is pressed flat, and how fast that changes. the
+    /// how many points the bead's top is pressed flat, and how fast that's changing. the
     /// bead shows only as far into the bar as this lets it
     flat: [f64; 2],
-    /// how annoyed it is, as `Bead::annoy` takes it, how fast that changes, and how much
+    /// how annoyed it is, as `Bead::annoy` takes it, how fast that's changing, and how much
     /// longer it stays annoyed
     annoyed: [f64; 2],
     annoyed_for: f64,
@@ -55,7 +55,7 @@ pub struct Swing {
     slope: f64,
     /// lightly damped, while it hangs in a warning
     free: bool,
-    /// the time since it last moved, and which way the last stir went
+    /// how long it has hung still, and which way the last stir went
     still_for: f64,
     stir_left: bool,
     drag: Option<Drag>,
@@ -69,7 +69,7 @@ pub struct Swing {
 }
 
 struct Drag {
-    /// the angle between the grab point and the bead, kept through the drag
+    /// the angle between where it was grabbed and the bead, kept through the drag
     offset: f64,
     /// recent (time, angle) pairs, for the velocity at release
     history: Vec<(f64, f64)>,
@@ -77,7 +77,7 @@ struct Drag {
 
 define_class!(
     // SAFETY: NSView can be subclassed. each override has the signature AppKit declares,
-    // which registering the class checks, and `step:` is the display link's callback
+    // which registering the class checks, and `step:` is the display link's callback.
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
     #[name = "OmmaCharm"]
@@ -143,7 +143,7 @@ define_class!(
             let Some(drag) = swing.drag.take() else {
                 return;
             };
-            // the swing carries on at the speed of the release
+            // the swing carries on at the speed it was let go
             if let (Some(&(t0, a0)), Some(&(t1, a1))) = (drag.history.first(), drag.history.last())
                 && t1 > t0
                 && event.timestamp() - t1 <= 0.08
@@ -199,8 +199,8 @@ define_class!(
 );
 
 impl Charm {
-    /// a `size` view with the thread hanging from its top center, `thread_length` long, and a
-    /// bead of `bead` diameter on its end. `scale` is the backing scale of the display it is on
+    /// a `size` view with the thread hanging from its top centre, `thread_length` long, and a
+    /// bead of `bead` diameter on its end. `scale` is the backing scale of the display it's on
     pub fn new(
         mtm: MainThreadMarker,
         size: NSSize,
@@ -266,10 +266,10 @@ impl Charm {
         charm
     }
 
-    /// starts the swing on the display that the window is on. the bead drops in with a
-    /// `DROP_KICK` swing. without `animate`, it hangs still and the user cannot grab it, for
-    /// reduced motion. its window must start out ignoring the mouse: the swing makes it take
-    /// clicks while the pointer is on the bead
+    /// starts the swing on the display the window is on, dropping in with a `DROP_KICK`
+    /// swing. without `animate` it hangs still and can't be grabbed, for reduced motion. its
+    /// window should start out ignoring the mouse: the swing makes it take clicks while the
+    /// pointer is on the bead
     pub fn start(&self, animate: bool) {
         if !animate {
             return;
@@ -287,8 +287,8 @@ impl Charm {
         swing.bead.blink();
     }
 
-    /// lets go of the bead for good: the user cannot grab it, and it swings to rest under
-    /// heavy damping until `stop`
+    /// lets go of the bead for good: it can't be grabbed, and swings to rest under heavy
+    /// damping until `stop`
     pub fn settle(&self) {
         let mut swing = self.ivars().borrow_mut();
         swing.drag = None;
@@ -323,7 +323,7 @@ impl Charm {
         scale_about(self.frame().size, layer.anchorPoint(), pivot, BUBBLE_FROM)
     }
 
-    /// thread and bead swell in as one, on a spring, as the bead's color comes out of blur
+    /// thread and bead swell in as one, on a spring, as the bead's colour comes out of blur
     pub fn bubble_in(&self, now: f64) {
         let Some(layer) = self.layer() else {
             return;
@@ -346,7 +346,7 @@ impl Charm {
         }
     }
 
-    /// the reverse of `bubble_in`. it holds at the end until the window goes
+    /// the reverse of `bubble_in`, holding at the end until the window goes
     pub fn bubble_out(&self, now: f64, duration: f64) {
         let Some(layer) = self.layer() else {
             return;
@@ -383,14 +383,14 @@ impl Swing {
         self.bead.view.frame().size.width / 2.0
     }
 
-    /// the angle the bead shows at. it goes into the bar only as far as its top is flat. thus
-    /// the flat stays on the bar, and the rest of the bead never crosses it
+    /// the angle the bead shows at. it goes into the bar only as far as its top has
+    /// flattened, so the flat stays on the bar and the rest of the bead never crosses it
     fn shown(&self) -> f64 {
         let reach = ((self.radius() - self.flat[0]) / self.length).acos();
         self.theta.clamp(-reach, reach)
     }
 
-    /// where the bead's center shows, in the view
+    /// where the bead's centre shows, in the view
     fn bead_center(&self) -> NSPoint {
         let (sin, cos) = self.shown().sin_cos();
         NSPoint::new(
@@ -412,8 +412,7 @@ impl Swing {
         (point.x - self.pivot.x).atan2((self.pivot.y - point.y).max(8.0))
     }
 
-    /// keeps a free bead from hanging dead still: when it hangs still for a while, it swings
-    /// again
+    /// keeps a free bead from hanging dead still: once it has, for a while, it swings again
     fn stir(&mut self, dt: f64) {
         if !self.free || self.theta.abs() > STILL_ANGLE || self.omega.abs() > STILL_SPEED {
             self.still_for = 0.0;
@@ -442,7 +441,7 @@ impl Swing {
     }
 
     /// flattens the bead's top as far as the swing presses it into the bar, and annoys it
-    /// while the swing presses it hard
+    /// while it's pressed hard
     fn react(&mut self, dt: f64) {
         let radius = self.radius();
         let goal = pressed(self.theta, radius, self.length).min(radius * FLAT_MOST);
@@ -466,7 +465,7 @@ impl Swing {
     }
 
     /// puts the thread and bead where the angle and look say, as flat and annoyed as the
-    /// bar makes it
+    /// bar has made it
     fn place(&self) {
         let center = self.bead_center();
         let radius = self.radius();

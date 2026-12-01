@@ -1,6 +1,6 @@
 //! how counts and menu lines read, the same on every platform
 
-/// the warning's count: "9s", or "2:05" from 100 seconds up
+/// "9s", or "2:05" from 100 seconds up
 pub fn fmt_warning(seconds: u64) -> String {
     if seconds >= 100 {
         format!("{}:{:02}", seconds / 60, seconds % 60)
@@ -9,7 +9,7 @@ pub fn fmt_warning(seconds: u64) -> String {
     }
 }
 
-/// the break's count, in a clock format throughout the break
+/// a clock-style countdown, with the same format throughout the break
 pub fn fmt_count(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }

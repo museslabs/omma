@@ -67,7 +67,7 @@ fn key(name: &str) -> Option<Key> {
 
 /// whether a shortcut with shift and `key` can fire. AppKit matches a shortcut against the
 /// character typed with shift applied. shift turns a letter into its capital and leaves
-/// escape, space, enter and delete alone
+/// escape, space, enter and delete alone.
 fn takes_shift(key: Key) -> bool {
     match key {
         Key::Char(c) => {
@@ -79,7 +79,7 @@ fn takes_shift(key: Key) -> bool {
     }
 }
 
-/// sets the modifier that `name` stands for. false when it stands for none
+/// sets the modifier `name` stands for; false when it stands for none
 fn set_modifier(mods: &mut Mods, name: &str) -> bool {
     let held = match name {
         "cmd" | "command" | "super" | "meta" => &mut mods.cmd,
@@ -95,7 +95,7 @@ fn set_modifier(mods: &mut Mods, name: &str) -> bool {
 impl FromStr for KeySpec {
     type Err = String;
 
-    /// modifiers first, then one key, joined by `+`. case and spaces around parts do not matter
+    /// modifiers first, then one key, joined by `+`. case and spaces around parts don't matter.
     fn from_str(spec: &str) -> Result<KeySpec, String> {
         let lower = spec.to_lowercase();
         let mut parts: Vec<&str> = lower.split('+').map(str::trim).collect();
@@ -171,9 +171,9 @@ pub(super) fn optional<'de, D: Deserializer<'de>>(de: D) -> Result<Option<KeySpe
     spec.parse().map(Some).map_err(serde::de::Error::custom)
 }
 
-/// a shortcut that works from any app, or None for `""`. it needs cmd (super) or ctrl,
-/// because without them it takes the key away from the app that the user types in. the lookup
-/// of its key uses the ASCII-capable keyboard layout, so a character key must be ASCII
+/// a shortcut that works from any app, or None for `""`. it needs cmd (super) or ctrl, since
+/// a key without them would be taken from whatever the user is typing in. its key is found on
+/// the ASCII-capable keyboard layout, so a character key has to be ASCII.
 pub(super) fn optional_global<'de, D: Deserializer<'de>>(
     de: D,
 ) -> Result<Option<KeySpec>, D::Error> {

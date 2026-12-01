@@ -13,9 +13,8 @@ pub const BLINK_BOUNCE: (f64, f64) = (0.96, 1.08);
 pub const BLINK_CLOSE: f64 = 0.09;
 pub const BLINK_OPEN: f64 = 0.14;
 pub const BLINK_SETTLE: f64 = 0.16;
-/// the blinks come round again after this long. each starts this many seconds in. the gaps
-/// between them are uneven, and the last two form a double, so the round does not read as a
-/// beat
+/// the blinks come round again after this long. each starts this many seconds in. they're
+/// spaced unevenly, the last two a double, to keep the round from reading as a beat
 pub const BLINK_PERIOD: f64 = 9.0;
 pub const BLINKS: [f64; 3] = [2.4, 5.9, 6.34];
 /// when the bead is annoyed, an upper lid comes down over this share of the pupil, at its
@@ -29,11 +28,11 @@ pub const LID_OPEN: f64 = 1.1;
 /// press is shallower than that, it curves over the press itself, so the top still reaches
 /// the edge
 pub const FLAT_ROUNDING: f64 = 0.25;
-/// the top flattens no further than this share of the radius. past that, the rings reach its
-/// edge
+/// the top flattens no further than this share of the radius, past which the rings would
+/// reach its edge
 pub const FLAT_MOST: f64 = 0.4;
-/// as the top flattens, the rings sink by this much of the press, and the pupil sinks by more.
-/// the press seems to push them down through the liquid, and they stay clear of the edge
+/// as the top flattens, the rings sink by this much of the press and the pupil by more, as if
+/// pushed down through the liquid, so they stay clear of the edge
 pub const IRIS_SINK: f64 = 0.5;
 pub const PUPIL_SINK: f64 = 0.6;
 
@@ -46,8 +45,7 @@ pub const GLASS: f64 = 0.965;
 pub const GLASS_MORPH: f64 = 0.5;
 /// how long the drifting outline takes to come round to the same shape
 pub const MORPH_PERIOD: f64 = 11.0;
-/// the shapes in one round, and the points on each outline, where an outline is drawn as
-/// points
+/// the shapes in one round, and the points on each outline
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const MORPH_FRAMES: usize = 44;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -57,7 +55,7 @@ const MORPH_SWELL: f64 = 0.22;
 /// the count's digits, as a share of the diameter
 pub const COUNT_SIZE: f64 = 0.12;
 /// how long the liquid takes to reach the level the next second puts it at. a little over
-/// the second, so it keeps flowing until a late tick gives it the next level
+/// the second, to keep it flowing until a late tick gives it the next level
 pub const FLOW: f64 = 1.1;
 /// the wave on the liquid's surface, as shares of the diameter, and how long one wave takes
 /// to pass
@@ -67,10 +65,10 @@ pub const WAVE_PERIOD: f64 = 2.8;
 /// the wave layers are this many diameters wide, too wide for a passing wave to show an end
 pub const WAVE_SPAN: f64 = 4.0;
 
-/// how far the outline is from the bead's center at `angle`, as a share of the radius,
+/// how far the outline is from the bead's centre at `angle`, as a share of the radius,
 /// `phase` (0…τ) of the way round its drift. two slow lobes and three quicker ones turn
-/// against each other and swell in turn. this keeps a shape from coming back before the
-/// round is over. `swell` (0…1) is how far it grew from a circle
+/// against each other and swell in turn, which keeps a shape from coming back before the
+/// round is over. `swell` (0…1) is how far it has grown from a circle
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn outline_radius(angle: f64, phase: f64, swell: f64) -> f64 {
     let two = (0.50 + 0.12 * (2.0 * phase + 0.7).sin()) * (2.0 * angle + phase).sin();
@@ -104,7 +102,7 @@ impl Outline {
         }
     }
 
-    /// how far the top is from the center at rest, as a share of the radius
+    /// how far the top is from the centre at rest, as a share of the radius
     pub fn top(self) -> f64 {
         self.radius(PI / 2.0, 0.0, 0.0)
     }
@@ -141,14 +139,14 @@ pub fn outline_point(
     (r + reach * angle.cos(), r + y)
 }
 
-/// the furthest the body's outline gets from the center, as a share of the bead's radius
+/// the furthest the body's outline gets from the centre, as a share of the bead's radius
 fn liquid_reach() -> f64 {
     LIQUID + MORPH * 1.1
 }
 
 /// where the wave's crests sit for a fill `height` (0…1 of the liquid's height), measured
-/// up from the bead's bottom. when full, even the troughs clear the liquid's top wherever its
-/// outline drifts. when empty, the crests are under its bottom
+/// up from the bead's bottom. full, even the troughs clear the liquid's top wherever its
+/// outline has drifted; empty, the crests are under its bottom
 pub fn level_y(diameter: f64, height: f64) -> f64 {
     let r = diameter / 2.0;
     let liquid = r * liquid_reach();
@@ -162,7 +160,7 @@ fn area_below(height: f64) -> f64 {
     (d.acos() - d * (1.0 - d * d).sqrt()) / PI
 }
 
-/// the level that leaves `left` (0…1) of the disc's area colored. the color then drains at
+/// the level that leaves `left` (0…1) of the disc's area coloured. the colour then drains at
 /// an even rate though the disc is wider in the middle
 pub fn height_for(left: f64) -> f64 {
     if left <= 0.0 {
@@ -196,7 +194,7 @@ mod tests {
         for left in [0.05, 0.25, 0.6, 0.9] {
             assert!((area_below(height_for(left)) - left).abs() < 1e-6);
         }
-        // a sliver of color needs more than a sliver of height, because the bottom is narrow
+        // a sliver of colour needs more than a sliver of height, the bottom being narrow
         assert!(height_for(0.1) > 0.1);
     }
 
@@ -221,7 +219,7 @@ mod tests {
                 let angle = TAU * i as f64 / OUTLINE_POINTS as f64;
                 let reach = r * shape.radius(angle, 0.0, 0.0);
                 let round = (r + reach * angle.cos(), r + reach * angle.sin());
-                // unpressed, it is the circle
+                // unpressed, it's the circle
                 assert_eq!(at(i, shape, 0.0), round);
                 // pressed, nothing reaches above the cut or moves sideways, and the lower
                 // half stays as it was
@@ -231,7 +229,7 @@ mod tests {
                 if round.1 <= r {
                     assert_eq!(pressed, round);
                 }
-                // over the middle third, it is a straight line along the cut
+                // over the middle third it's a straight line along the cut
                 if (pressed.0 - r).abs() < d / 6.0 && pressed.1 > r {
                     assert!((pressed.1 - cut).abs() < 1e-9);
                 }
@@ -255,14 +253,14 @@ mod tests {
                 }
             }
         }
-        // the drift does rise above the resting top, so a cut there shows
+        // the drift does rise above the resting top, so a cut there would show
         assert!(highest > 0.0);
     }
 
     #[test]
     fn the_eye_sinks_clear_of_a_flattened_top() {
-        // shares of the radius above the center, at the flattest press. the rings and pupil
-        // sink in step with the press, so if they are clear there, they are clear all the way
+        // shares of the radius above the centre, at the flattest press: the rings and pupil
+        // sink in step with the press, so if they're clear there they're clear all the way
         let edge = Outline::Pigment.top() - FLAT_MOST;
         let reach = |disc: &Disc, sink: f64| disc.radius + 2.0 * disc.depth.1 - sink * FLAT_MOST;
         assert!(reach(&DISCS[0], IRIS_SINK) < edge);
@@ -312,7 +310,7 @@ mod tests {
         // the liquid fits inside the glass and always contains the pale ring
         assert!(furthest <= liquid_reach() && liquid_reach() < 1.0);
         assert!(nearest > DISCS[0].radius);
-        // and at rest it is a circle
+        // and at rest it's a circle
         assert_eq!(outline_radius(1.0, 2.0, 0.0), LIQUID);
     }
 

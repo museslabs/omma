@@ -28,13 +28,13 @@ pub const FLIGHT: Spring = Spring {
 
 /// ω² of the swing, per second squared
 pub const STIFFNESS: f64 = 42.0;
-/// light while it hangs in the warning, so a swing rings on. heavy as it settles while the
-/// warning goes out
+/// light while it hangs in the warning, letting a swing ring on; heavy as it settles on the
+/// warning's way out
 pub const DAMPING_FREE: f64 = 1.7;
 pub const DAMPING_SETTLE: f64 = 14.0;
 /// the swing it drops in with, in radians per second: about 18° to one side
 pub const DROP_KICK: f64 = 2.0;
-/// after it hangs still this long, it stirs again with a smaller swing, to the other side
+/// left hanging still this long, it stirs again with a smaller swing, to the other side
 /// each time
 pub const STIR_AFTER: f64 = 3.5;
 pub const STIR_KICK: f64 = 1.1;
@@ -42,7 +42,7 @@ pub const STIR_KICK: f64 = 1.1;
 pub const STILL_ANGLE: f64 = 0.035;
 pub const STILL_SPEED: f64 = 0.2;
 /// the charm swells in from this scale like a bubble, thread and bead as one, and shrinks back
-/// to it. the bead's color blurs this much as it does
+/// to it. the bead's colour blurs this much as it does
 pub const BUBBLE_FROM: f64 = 0.95;
 pub const BUBBLE_BLUR: f64 = 8.0;
 /// how much of a grab around the bead counts, beyond its edge
@@ -55,8 +55,8 @@ pub const LOOK: Spring = Spring {
 /// the pointer this far from the bead, or further, makes it look all the way over
 pub const LOOK_REACH: f64 = 140.0;
 /// how hard the menu bar pushes back on a bead swung into it, per radian past where they
-/// meet. the damping is how much of the swing the bar soaks up. the bead drags against the
-/// bar and comes off at well under half the speed it hit
+/// meet, and how much of the swing it soaks up. the bead drags against the bar and comes
+/// off at well under half the speed it hit
 pub const WALL_STIFFNESS: f64 = 250.0;
 pub const WALL_DAMPING: f64 = 20.0;
 /// a drag presses the bead into the bar less and less far, up to this many radians
@@ -67,13 +67,13 @@ pub const BRISK: Spring = Spring {
     stiffness: 900.0,
     damping: 51.0,
 };
-/// the top rounds out again slower, as a drop of liquid does, and never past round
+/// the top rounds out again slower, as a drop of liquid would, and never past round
 pub const ROUNDING: Spring = Spring {
     stiffness: 300.0,
     damping: 35.0,
 };
-/// when the bar presses the bead in this many points, the bead gets annoyed, and stays
-/// annoyed this long after
+/// pressed this many points into the bar, the bead gets annoyed, and stays annoyed this long
+/// after
 pub const ANNOY_AT: f64 = 3.0;
 pub const ANNOY_HOLD: f64 = 0.6;
 /// the lid lifts slower than it came down, with a little bounce
@@ -93,16 +93,16 @@ pub fn press(angle: f64, wall: f64) -> f64 {
 }
 
 /// how many points a bead of `radius` on a swing `length` long, at `theta`, reaches past the
-/// pivot's height. the swing never nears half a turn, where this stops holding
+/// pivot's height. the swing never nears half a turn, where this would stop holding
 pub fn pressed(theta: f64, radius: f64, length: f64) -> f64 {
     (radius - length * theta.cos()).max(0.0)
 }
 
-/// moves `pos`, which goes at `vel`, `dt` seconds on toward `goal` on a spring of unit mass.
-/// it steps a 240th of a second at a time at most. with one long step after each dropped
-/// frame, a spring as stiff as `BRISK` overshoots more each step instead of settling. once it
-/// is within a thousandth of `goal` and nearly still, it stops there exactly. then whatever it
-/// drives can tell that it stopped changing
+/// moves `pos`, going at `vel`, `dt` seconds on toward `goal` on a spring of unit mass. it
+/// steps a 240th of a second at a time at most. in one long step after a dropped frame, a
+/// spring as stiff as `BRISK` would overshoot more each step instead of settling. once it's
+/// within a thousandth of `goal` and nearly still, it stops there exactly, so whatever it
+/// drives can tell it has stopped changing
 pub fn chase(pos: &mut f64, vel: &mut f64, goal: f64, spring: Spring, dt: f64) {
     let steps = (dt * 240.0).ceil().max(1.0);
     let step = dt / steps;

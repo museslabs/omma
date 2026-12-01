@@ -1,6 +1,6 @@
 //! system-wide shortcuts through Carbon's RegisterEventHotKey. they fire from any app, take
 //! no focus and need no permission. omma holds them while the warning is up, and they act
-//! only on the warning
+//! only on the warning.
 
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
@@ -34,7 +34,7 @@ impl Hotkeys {
 
     /// holds each of `keys` that Carbon accepts until `release`, and returns why it refused
     /// the others. a press sends `warningSkip:` or `warningPostpone:` to `target`, which must
-    /// live as long as the app, as the delegate does
+    /// live as long as the app, as the delegate does.
     pub fn hold(&mut self, target: &AnyObject, keys: &[(WarningKey, KeySpec)]) -> Vec<String> {
         self.release();
         if keys.is_empty() {
@@ -56,7 +56,7 @@ impl Hotkeys {
                 id: action as u32,
             };
             let mut hotkey = ptr::null_mut();
-            // SAFETY: plain values in, and the call writes `hotkey` only on success
+            // SAFETY: plain values in, and `hotkey` is written only on success
             let status = unsafe {
                 RegisterEventHotKey(
                     code,
@@ -125,9 +125,9 @@ impl Hotkeys {
 }
 
 /// Carbon dispatches hot keys while the main thread fetches events, never while the delegate's
-/// state is borrowed. so it is safe to send the action straight to the delegate. that holds as
+/// state is borrowed, so sending the action straight to the delegate is safe. that holds as
 /// long as nothing called with the state borrowed runs a nested event loop (`runModal`, a
-/// menu's `popUp`, `nextEventMatchingMask`)
+/// menu's `popUp`, `nextEventMatchingMask`).
 extern "C" fn on_hotkey(
     _call: EventHandlerCallRef,
     event: EventRef,
@@ -152,7 +152,7 @@ extern "C" fn on_hotkey(
     if status != NO_ERR || id.signature != SIGNATURE {
         return EVENT_NOT_HANDLED;
     }
-    // SAFETY: `install_handler` gave the handler the delegate as its user data
+    // SAFETY: the handler was installed with the delegate as its user data
     let target = unsafe { &*target.cast::<AnyObject>() };
     let sender = ptr::null_mut::<AnyObject>();
     match action_from_id(id.id) {
@@ -177,7 +177,7 @@ fn carbon_modifiers(spec: KeySpec) -> u32 {
 }
 
 /// a hot key is a key code, not a character. letters come from the ASCII-capable layout, so
-/// a shortcut keeps working while a Greek or other non-Latin layout is on
+/// a shortcut keeps working while a Greek or other non-Latin layout is on.
 fn key_code(key: Key) -> Option<u32> {
     match key {
         Key::Escape => Some(53),
@@ -204,7 +204,7 @@ fn layout_key_code(c: char) -> Option<u32> {
             let mut chars = [0u16; 4];
             let mut len = 0;
             // SAFETY: `layout` is the layout data, alive with `source`. `chars` has room for
-            // the `chars.len()` units the call can write, and `len` says how many it did
+            // the `chars.len()` units the call may write, and `len` says how many it did.
             let status = unsafe {
                 UCKeyTranslate(
                     layout,

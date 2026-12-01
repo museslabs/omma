@@ -1,7 +1,7 @@
-//! native Liquid Glass refracts the mati's cobalt body. translucent rings, the pupil and the
-//! count sit in its content view. during a break, the color drifts and drains under a slow
-//! wave. the clear material and the pupil stay behind. when the user asks for solid surfaces, a
-//! flat disc replaces the glass
+//! native Liquid Glass refracts the mati's cobalt body. translucent rings, the pupil and
+//! count sit in its content view. during a break the colour drifts and drains under a slow
+//! wave, leaving the clear material and the pupil behind. when the user asks for solid
+//! surfaces, a flat disc stands in for the glass.
 
 use std::cell::Cell;
 use std::f64::consts::TAU;
@@ -46,7 +46,7 @@ fn p3_color(oklch: Oklch, alpha: f64) -> CFRetained<CGColor> {
 fn set_colors(layer: &CAGradientLayer, colors: &[CFRetained<CGColor>]) {
     let colors = CFArray::from_retained_objects(colors);
     // SAFETY: CFArray is toll-free bridged with NSArray. its elements are CGColors, the
-    // type CAGradientLayer requires. setColors copies the array and retains its colors
+    // type CAGradientLayer requires; setColors copies the array and retains its colors.
     unsafe {
         let colors = &*std::ptr::from_ref(&*colors).cast::<NSArray>();
         layer.setColors(Some(colors));
@@ -57,8 +57,8 @@ fn square(side: f64) -> NSRect {
     NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(side, side))
 }
 
-/// a gradient that runs outward from `centre`, a point in the layer's unit space with y up. it
-/// ends `reach` of the layer's width and height from `centre`
+/// a gradient that runs outward from `centre`, a point in the layer's unit space with y up,
+/// and ends `reach` of the layer's width and height from it
 fn radial(
     bounds: NSRect,
     centre: (f64, f64),
@@ -86,8 +86,8 @@ fn radial(
     layer
 }
 
-/// a square of colored glass that is lightest at `light`. it darkens from there to the far
-/// side of the circle in the square, where its last stop lands
+/// a square of coloured glass that is lightest at `light` and darkens from there to the far
+/// side of the circle in it, where its last stop lands
 fn dome(side: f64, light: (f64, f64), stops: &[Stop], scale: f64) -> Retained<CAGradientLayer> {
     radial(square(side), light, dome_reach(light), stops, scale)
 }
@@ -142,9 +142,9 @@ struct Follower {
     shape: Outline,
 }
 
-/// puts `mask` on `layer` while `on` and takes it off otherwise. this way, a layer that needs
-/// the mask only now and then does not pay for it the rest of the time. `layer` has no other
-/// mask. AppKit puts none on the native glass
+/// puts `mask` on `layer` while `on` and takes it off otherwise, so a layer that's masked
+/// only now and then doesn't pay for the mask the rest of the time. `layer` has no other
+/// mask; AppKit puts none on the native glass
 fn mask_while(layer: &CALayer, mask: &CALayer, on: bool) {
     if on != layer.mask().is_some() {
         // SAFETY: `mask` is only ever this layer's mask, and has no superlayer of its own
@@ -169,24 +169,24 @@ impl Follower {
 pub struct Bead {
     /// what goes in the view hierarchy, `diameter` square
     pub view: Retained<NSView>,
-    /// the native glass's layer, which `rim` cuts flat while a press flattens the top. None
-    /// with no glass, or with a glass that keeps a mask of its own because its outline drifts
+    /// the native glass's layer, which `rim` cuts flat while the top is pressed. None with
+    /// no glass, or with a glass that keeps a mask of its own because its outline drifts
     glass: Option<Retained<CALayer>>,
     rim: Retained<CAShapeLayer>,
     /// how flat `press` last left the top, as a share of the radius
     flat: Cell<f64>,
     diameter: f64,
-    /// the color beneath the glass, blurred separately during entrances and exits
+    /// the colour beneath the glass, blurred separately during entrances and exits
     content: Retained<NSView>,
     /// the two rings, which sink as the top flattens
     iris: Retained<CALayer>,
-    /// the two rings, and the socket that the pupil sits in, which `look` moves and `press` sinks
+    /// the two rings, and the socket the pupil sits in, which `look` moves and `press` sinks
     discs: [Retained<CALayer>; 3],
     /// the socket's mask, an upper lid that `annoy` lowers over the pupil
     lid: Retained<CALayer>,
     /// the pupil, which blinks inside its socket
     pupil: Retained<CALayer>,
-    /// masks for the pigment and the rings. the two masks share one moving liquid level
+    /// masks for the pigment and rings, sharing one moving liquid level
     surface: Option<[Retained<CAShapeLayer>; 2]>,
     /// every layer shaped by the body's outline, which `drift` sets moving
     followers: Vec<Follower>,
@@ -194,7 +194,7 @@ pub struct Bead {
 }
 
 impl Bead {
-    /// `scale` is the backing scale of the display that it shows on. with `counts`, the pupil
+    /// `scale` is the backing scale of the display it shows on. with `counts`, the pupil
     /// shows a number that `set_count` changes, the liquid can drain and the outline can
     /// drift
     pub fn new(mtm: MainThreadMarker, diameter: f64, scale: f64, counts: bool) -> Bead {
@@ -235,7 +235,7 @@ impl Bead {
             view.addSubview(&host);
         }
 
-        // the material samples the color below it, including the moving liquid surface
+        // the material samples the colour below it, including the moving liquid surface
         let content = NSView::initWithFrame(NSView::alloc(mtm), frame);
         content.setWantsLayer(true);
         view.addSubview(&content);
@@ -248,7 +248,7 @@ impl Bead {
             let glass = NSGlassEffectView::initWithFrame(NSGlassEffectView::alloc(mtm), frame);
             glass.setCornerRadius(r);
             glass.setStyle(NSGlassEffectViewStyle::Regular);
-            // AppKit promises to put only contentView above the native material
+            // only contentView is guaranteed to sit above the native material
             glass.setContentView(Some(&foreground));
             view.addSubview(&glass);
             glass.setWantsLayer(true);
@@ -268,7 +268,7 @@ impl Bead {
         liquid.setFrame(frame);
         root.addSublayer(&liquid);
 
-        // the pigment keeps the mati's colors. AppKit's glass, when there is one, supplies
+        // the pigment keeps the mati's colours; AppKit's glass, when there is one, supplies
         // its reflections and refraction
         let body = CALayer::new();
         body.setFrame(frame);
@@ -282,8 +282,8 @@ impl Bead {
         body.addSublayer(&cobalt);
         liquid.addSublayer(&body);
 
-        // the eye is content inside the native glass, and its color shows through the rings.
-        // on a solid surface, there is no glass and the rings are opaque
+        // the eye is content inside the native glass, with its colour showing through the
+        // rings. on a solid surface there's no glass, and the rings are opaque
         let discs = DISCS.each_ref().map(|disc| {
             let side = d * disc.radius;
             let layer = match disc.dome {
@@ -316,7 +316,7 @@ impl Bead {
         iris.addSublayer(&white);
         iris.addSublayer(&sky);
         front.addSublayer(&iris);
-        // the socket takes the look and the sink. its lid takes the annoyance, and the pupil
+        // the socket takes the look and the sink, its lid the annoyance, and the pupil
         // inside blinks on its own
         let socket = CALayer::new();
         socket.setBounds(pupil.bounds());
@@ -324,7 +324,7 @@ impl Bead {
         let side = pupil.bounds().size.width;
         pupil.setPosition(NSPoint::new(side / 2.0, side / 2.0));
         socket.addSublayer(&pupil);
-        // the socket's mask while it is annoyed. whatever the mask covers shows, so the lid's
+        // the socket's mask while it's annoyed. whatever the mask covers shows, so the lid's
         // edge is its top. it pivots about the middle of that edge
         let lid = CALayer::new();
         lid.setBounds(square(3.0 * side));
@@ -344,7 +344,7 @@ impl Bead {
                 layer.setPath(Some(&wave_path(d)));
                 layer
             };
-            // whatever the mask covers shows. its top edge is the surface
+            // whatever the mask covers shows; its top edge is the surface
             let mask = wave();
             // SAFETY: the mask is a fresh layer with no superlayer of its own
             unsafe { liquid.setMask(Some(&mask)) };
@@ -400,7 +400,7 @@ impl Bead {
                 let anim =
                     CAKeyframeAnimation::animationWithKeyPath(Some(&NSString::from_str(key)));
                 // SAFETY: CFArray is toll-free bridged with NSArray. its elements are
-                // CGPaths, the type both path and shadowPath animate, and nothing writes to it
+                // CGPaths, the type both path and shadowPath animate, and it's only read
                 unsafe {
                     let paths = &*std::ptr::from_ref(&*paths).cast::<NSArray>();
                     anim.setValues(Some(paths));
@@ -421,8 +421,7 @@ impl Bead {
         }
     }
 
-    /// the pigment layer that a blur goes on. the blur leaves the native glass and its content
-    /// intact
+    /// the pigment layer a blur goes on, leaving the native glass and its content intact
     pub fn content_layer(&self) -> Option<Retained<CALayer>> {
         self.content.layer()
     }
@@ -435,6 +434,7 @@ impl Bead {
         }
     }
 
+    /// brings the count up from nothing over `duration`, from `begin`
     pub fn reveal_count(&self, begin: f64, duration: f64) {
         if let Some(layer) = self.count.as_ref().and_then(|count| count.view.layer()) {
             layer.addAnimation_forKey(&fade(0.0, 1.0, begin, duration, Fill::Entrance), None);
@@ -501,7 +501,7 @@ impl Bead {
     }
 
     /// reshapes every outline with its top `flat`, a share of the radius. the rim cuts the
-    /// glass only while it is flat, and leaves its edge alone the rest of the time
+    /// glass only while it's flat, and leaves its edge alone the rest of the time
     fn flatten(&self, flat: f64) {
         let d = self.diameter;
         for follower in &self.followers {
@@ -517,7 +517,7 @@ impl Bead {
     }
 
     /// sets the pupil blinking, for as long as the bead lives: now and then it squashes
-    /// flat about its own center, wherever it looks, and bounces open again
+    /// flat about its own centre, wherever it's looking, and bounces open again
     pub fn blink(&self) {
         let numbers = |numbers: &[f64]| {
             let numbers: Vec<_> = numbers.iter().map(|&n| NSNumber::new_f64(n)).collect();
@@ -549,7 +549,7 @@ impl Bead {
             timings.push(linear());
 
             let anim = CAKeyframeAnimation::animationWithKeyPath(Some(&NSString::from_str(key)));
-            // SAFETY: an array of NSNumbers is an array of objects, and nothing writes to it.
+            // SAFETY: an array of NSNumbers is an array of objects, and it's only read.
             // NSNumbers are the value type these key paths animate
             unsafe {
                 let values: Retained<NSArray> = Retained::cast_unchecked(numbers(&values));
@@ -608,9 +608,9 @@ impl Bead {
         }
     }
 
-    /// shows `left` (0…1) of the liquid from `begin`, a Core Animation time. the level flows
-    /// there over `FLOW` from wherever it is on screen. without `animate`, the level steps
-    /// instead, for reduced motion
+    /// shows `left` (0…1) of the liquid from `begin`, a Core Animation time, flowing there
+    /// over `FLOW` from wherever it is on screen. without `animate` the level steps instead,
+    /// for reduced motion.
     pub fn drain_to(&self, left: f64, begin: f64, animate: bool) {
         let Some(surface) = &self.surface else {
             return;

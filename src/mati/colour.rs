@@ -6,30 +6,30 @@
 pub type Rgba = (f64, f64, f64, f64);
 /// lightness, chroma and hue in degrees, as css writes `oklch()`
 pub type Oklch = (f64, f64, f64);
-/// how far along a gradient (0…1), the color there and its alpha
+/// how far along a gradient (0…1), the colour there and its alpha
 pub type Stop = (f64, Oklch, f64);
 
 pub struct Disc {
-    /// its colors from where it is lightest out to its far edge, or none for the one flat
+    /// its colours from where it's lightest out to its far edge, or none for the one flat
     /// `PUPIL`
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub dome: Option<&'static [Stop]>,
-    /// where it is lightest, in its layer's unit space with y up
+    /// where it's lightest, in its layer's unit space with y up
     pub light: (f64, f64),
     /// as a share of the bead's radius
     pub radius: f64,
     /// how far it shifts toward the pointer, as a share of the bead's diameter. the pupil
-    /// moves most. the discs shift by different amounts, so they read as layers at different
+    /// moves most, and shifting by different amounts the discs read as layers at different
     /// depths
     pub depth: (f64, f64),
 }
 
-/// the pupil is one flat color, which the count's leaves match: `oklch(0.17 0.04 268)`, a
-/// blue too dark to read as one but not a gray
+/// the pupil is one flat colour, which the count's leaves match: `oklch(0.17 0.04 268)`, a
+/// blue too dark to read as one but not a grey
 pub const PUPIL: Rgba = (0.0315, 0.0555, 0.1283, 1.0);
 
-/// the pale ring: white where the light falls on it, at the upper left. it takes on the sky's
-/// blue as it turns away
+/// the pale ring: white where the light falls on it, at the upper left, and taking on the
+/// sky's blue as it turns away
 pub const WHITE: [Stop; 5] = [
     (0.00, (0.985, 0.008, 240.0), 0.83),
     (0.40, (0.960, 0.020, 242.0), 0.81),
@@ -70,9 +70,9 @@ pub const DISCS: [Disc; 3] = [
     },
 ];
 
-/// the cobalt: deep and saturated. it is lightest where the light falls on it at the top
-/// left, and darkens to its far edge. its hue turns toward violet as it darkens, which keeps
-/// the dark a blue
+/// the cobalt: deep and saturated, lightest where the light falls on it at the top left and
+/// darkening to its far edge. its hue turns toward violet as it darkens, which keeps the
+/// dark a blue
 pub const BODY: [Stop; 5] = [
     (0.00, (0.50, 0.250, 264.0), 0.88),
     (0.35, (0.43, 0.265, 265.0), 0.88),
@@ -90,7 +90,7 @@ pub fn dome_reach(light: (f64, f64)) -> f64 {
     0.5 + (light.0 - 0.5).hypot(light.1 - 0.5)
 }
 
-/// linear sRGB for an oklch color, by Björn Ottosson's matrices. out of sRGB's gamut a
+/// linear sRGB for an oklch colour, by Björn Ottosson's matrices. out of sRGB's gamut a
 /// channel is under 0 or over 1
 fn oklch_to_linear_srgb((lightness, chroma, hue): Oklch) -> [f64; 3] {
     let (sin, cos) = hue.to_radians().sin_cos();
@@ -114,7 +114,7 @@ fn linear_srgb_to_p3([r, g, b]: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// the transfer curve that sRGB and Display P3 share, from linear light to a stored value
+/// the transfer curve sRGB and Display P3 share, from linear light to a stored value
 fn encode(linear: f64) -> f64 {
     if linear <= 0.003_130_8 {
         12.92 * linear
@@ -190,11 +190,11 @@ mod tests {
         let vivid = (0.7, 0.4, 145.0);
         for clipped in [display_p3(vivid), srgb(vivid)] {
             assert!(clipped.iter().all(|c| (0.0..=1.0).contains(c)));
-            // still a green, and one channel is at the gamut's edge
+            // still a green, and one channel has reached the gamut's edge
             assert!(clipped[1] > clipped[0] && clipped[1] > clipped[2]);
             assert!(clipped.iter().any(|&c| !(1e-3..=1.0 - 1e-3).contains(&c)));
         }
-        // one that it can show comes through untouched
+        // one it can show comes through untouched
         let (l, c, h) = BODY[0].1;
         let straight = linear_srgb_to_p3(oklch_to_linear_srgb((l, c, h))).map(encode);
         assert!(close(display_p3((l, c, h)), straight));

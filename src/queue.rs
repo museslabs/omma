@@ -1,5 +1,5 @@
-//! the configured breaks and the order each kind comes in. the scheduler decides which kind
-//! is due when
+//! the configured breaks and the order each kind comes in. which kind is due when is the
+//! scheduler's call.
 
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -40,8 +40,7 @@ impl Breaks {
     }
 }
 
-/// cycles through the breaks of each kind. when the order is random, it shuffles them again
-/// every round
+/// cycles through each kind's breaks, reshuffling every round when the order is random
 pub struct BreakQueue {
     shorts: Deck,
     longs: Deck,
@@ -83,6 +82,7 @@ impl BreakQueue {
         &deck.breaks[deck.next]
     }
 
+    /// moves `kind` on to its following break
     pub fn advance(&mut self, kind: BreakType) {
         let deck = match kind {
             BreakType::Short => &mut self.shorts,
@@ -108,7 +108,7 @@ impl BreakQueue {
     }
 }
 
-/// xorshift64, enough to shuffle the break order without a dependency
+/// xorshift64, just enough to shuffle break order without a dep
 struct Rng(u64);
 
 impl Rng {

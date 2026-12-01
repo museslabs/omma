@@ -20,7 +20,7 @@ impl fmt::Display for Reason {
             Reason::Running(app) => write!(f, "{app} is running"),
             Reason::Frontmost(app) => write!(f, "{app} is in front"),
             Reason::Fullscreen(app) => write!(f, "{app} is fullscreen"),
-            // a line break in a title splits a menu item
+            // a line break in a title would split a menu item
             Reason::Window(title) => {
                 write!(f, "“{}” is on screen", title.replace(char::is_control, " "))
             }

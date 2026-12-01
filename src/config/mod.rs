@@ -1,5 +1,5 @@
 //! the config file, parsed once into checked, typed settings. an unknown key, a value out of
-//! range or a broken rule rejects the whole file, with an error that says where
+//! range or a broken rule rejects the whole file, with an error that says where.
 
 mod keys;
 
@@ -21,8 +21,8 @@ pub use keys::{Key, KeySpec};
 use crate::queue::{Break, BreakType, Breaks};
 use crate::scheduler::Settings;
 
-/// commented, and equal to `Config::default()`. omma writes it on the first run. each
-/// platform has its own file, which documents its sounds, shortcuts and window rules
+/// commented, and equal to `Config::default()`; written on first run. each platform has its
+/// own file, which documents its sounds, shortcuts and window rules
 #[cfg(target_os = "macos")]
 pub const DEFAULT_CONFIG: &str = include_str!("default-macos.toml");
 #[cfg(not(target_os = "macos"))]
@@ -37,7 +37,7 @@ pub struct Config {
     pub do_not_disturb: DoNotDisturb,
 }
 
-/// the file as written. `Default` fills in what it leaves out
+/// the file as written. `Default` fills in what it leaves out.
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct ConfigFile {
@@ -73,7 +73,7 @@ struct SmartPause {
     idle_seconds: IdleTime,
 }
 
-/// sounds by name, as written, with "" for none
+/// sounds by name, as written; "" for none
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct SoundNames {
@@ -91,8 +91,8 @@ pub struct Sounds {
     pub post_break: Option<String>,
 }
 
-/// shortcuts for Skip and Postpone. None turns one off. `skip` and `postpone` act on the
-/// break screen. the `warning_` pair acts from any app while the warning shows
+/// shortcuts for Skip and Postpone; None turns one off. `skip` and `postpone` act on the
+/// break screen, the `warning_` pair from any app while the warning shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Keybindings {
@@ -106,7 +106,7 @@ pub struct Keybindings {
     pub warning_postpone: Option<KeySpec>,
 }
 
-/// rules that hold a break back. none holds while they are all empty or false
+/// rules that hold a break back. none holds while they're all empty or false
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DoNotDisturb {
@@ -153,7 +153,7 @@ impl TryFrom<String> for AppName {
     }
 }
 
-/// a case-insensitive regex. a plain word matches anywhere in a title
+/// a case-insensitive regex. a plain word matches anywhere in a title.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct TitlePattern(Regex);
@@ -209,10 +209,10 @@ const DAY: u64 = 24 * HOUR;
 type Interval = Secs<1, DAY>;
 type BreakLength = Secs<1, HOUR>;
 type WarningTime = Secs<0, { 10 * MINUTE }>;
-/// with a threshold below 10 s, any pause to read or think pauses the schedule
+/// below 10 s, any pause to read or think would pause the schedule
 type IdleTime = Secs<10, DAY>;
 
-/// whole seconds in `MIN..=MAX`. the bounds keep deadlines far from overflowing
+/// whole seconds in `MIN..=MAX`. the bounds keep deadlines far from overflowing.
 #[derive(Clone, Copy)]
 struct Secs<const MIN: u64, const MAX: u64>(u64);
 
@@ -362,7 +362,7 @@ impl Default for Config {
 }
 
 impl ConfigFile {
-    /// the rules that span keys, and the images' paths. `~/` in a path stands for `home`
+    /// the rules that span keys, and the images' paths. `~/` in a path stands for `home`.
     fn check(self, home: Option<&Path>) -> Result<Config, String> {
         let has_both = !self.short_breaks.is_empty() && !self.long_breaks.is_empty();
         if has_both && self.short_break_interval.0 >= self.long_break_interval.0 {
@@ -477,8 +477,8 @@ fn sound_file(name: &str, folders: impl IntoIterator<Item = PathBuf>) -> Option<
 #[cfg(target_os = "macos")]
 const SOUND_FOLDERS: [&str; 2] = ["/Library/Sounds", "/System/Library/Sounds"];
 
-/// None for "", else the name of a sound file named `name` plus an extension in one of the
-/// folders. names are case-sensitive, as NSSound's are
+/// None for "", else a sound file named `name` plus an extension in one of the folders.
+/// names are case-sensitive, as NSSound's are.
 #[cfg(target_os = "macos")]
 fn sound(name: String, home: Option<&Path>) -> Result<Option<String>, String> {
     if name.is_empty() {
@@ -549,7 +549,7 @@ fn sound(name: String, home: Option<&Path>) -> Result<Option<String>, String> {
 }
 
 impl Config {
-    /// reads and checks the config at `path`. never writes
+    /// reads and checks the config at `path`. never writes.
     pub fn from_file(path: &Path) -> Result<Config, ConfigError> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| ConfigError::new(format!("can't read the file: {e}")))?;
@@ -563,9 +563,8 @@ impl Config {
     }
 }
 
-/// the config at startup: the file at `path`, created from the defaults when it is missing.
-/// when omma cannot read the file, or the file fails a check, the defaults take its place and
-/// the error says why
+/// the config at startup: the file at `path`, created from the defaults when it's missing.
+/// when the file can't be read or fails a check, the defaults stand in and the error says why.
 pub fn load_or_create(path: &Path) -> (Config, Option<ConfigError>) {
     let loaded = match path.try_exists() {
         Ok(false) => write_default(path)
@@ -603,7 +602,7 @@ impl ConfigError {
         }
     }
 
-    /// names the key when toml's message does not, and says where a misplaced key belongs
+    /// names the key when toml's message doesn't, and says where a misplaced key belongs
     fn from_toml(err: &toml::de::Error, text: &str) -> ConfigError {
         let Some(span) = err.span() else {
             return ConfigError::new(err.message());
@@ -620,7 +619,7 @@ impl ConfigError {
 
         let message = err.message();
         let unknown = message.starts_with("unknown field");
-        // toml quotes a key that it does not know. then name only the table that holds the key
+        // toml quotes a key it doesn't know; then name only the table it's in
         let shown = key.as_deref().map(|key| {
             if unknown {
                 key.rsplit_once('.').map_or("", |(table, _)| table)
@@ -672,12 +671,12 @@ fn value_has(value: &Spanned<DeValue<'_>>, at: usize, path: &mut Vec<String>) ->
     inside || value.span().contains(&at)
 }
 
-/// the keys of a break entry. the default file has only names, so `place_of` needs these
+/// the keys of a break entry. the default file has only names, so `place_of` needs these.
 const BREAK_KEYS: [&str; 3] = ["name", "duration", "image"];
 
-/// where the default config has `key`, if `key` is in one place only. a key under one
-/// [table] gets no hint toward another. there it is more likely a key that the table lacks,
-/// as `enabled` under [sounds] is. the error's list of the table's keys says more
+/// where the default config has `key`, if in just one place. a key under one [table] gets
+/// no hint toward another: there it's more likely a key that table lacks, as `enabled`
+/// under [sounds] would be, and the error's list of the table's keys says more.
 fn place_of(key: &str, in_table: bool) -> Option<String> {
     let defaults: toml::Table = DEFAULT_CONFIG.parse().ok()?;
     let mut places = Vec::new();
@@ -708,7 +707,7 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 /// `$XDG_CONFIG_HOME/omma/config.toml`, else `~/.config/omma/config.toml`. None when neither
-/// is an absolute path
+/// is an absolute path.
 pub fn config_path() -> Option<PathBuf> {
     config_path_from(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir())
 }
@@ -730,7 +729,7 @@ mod tests {
     use super::*;
     use crate::scheduler::Core;
 
-    /// the repo acts as the home directory
+    /// the repo stands in for the home directory
     fn home() -> &'static Path {
         Path::new(env!("CARGO_MANIFEST_DIR"))
     }
@@ -928,7 +927,7 @@ mod tests {
         assert!(
             rejects("short_break_interval = 601\nlong_break_interval = 600\n").contains("601 s")
         );
-        // with one kind of break, the other interval does not matter
+        // with one kind of break the other interval doesn't matter
         parse("short_break_interval = 900\nlong_break_interval = 60\nlong_breaks = []\n").unwrap();
         parse("short_break_interval = 900\nlong_break_interval = 60\nshort_breaks = []\n").unwrap();
     }
@@ -1116,7 +1115,7 @@ mod tests {
             err("tray-icon.svg", Some(home())),
             "image for \"Blink\": `tray-icon.svg` must be an absolute path or start with ~/"
         );
-        // a directory is not an image
+        // a directory isn't an image
         assert!(err("~/src", Some(home())).ends_with("/src"));
     }
 

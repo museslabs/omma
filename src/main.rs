@@ -2,7 +2,7 @@
 compile_error!("omma supports macOS and Linux with a Wayland compositor only");
 
 /// writes `omma: <message>` to the running app's stderr and drops a failed write. eprintln!
-/// panics after the terminal that started omma closes
+/// would panic once the terminal that started omma is closed.
 macro_rules! log {
     ($($arg:tt)*) => {{
         use std::io::Write as _;
@@ -28,7 +28,7 @@ use clap::Parser;
 use cli::Mode;
 use ipc::Command;
 
-// exit codes, as the README lists them. clap exits with 2 on invalid flags
+// exit codes, as the README lists them. clap exits with 2 on invalid flags.
 const NOT_RUNNING: u8 = 1;
 const ALREADY_RUNNING: u8 = 1;
 const REFUSED: u8 = 2;

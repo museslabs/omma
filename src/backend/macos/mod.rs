@@ -1,7 +1,6 @@
 //! the macOS backend: a status item in the menu bar, and the warning and break screen in
-//! Liquid Glass and Core Animation. all of it runs on the main thread. Delegate is the obj-c
-//! target for menu items, buttons, global shortcuts and the timer, and owns the App in a RefCell
-//! ivar
+//! Liquid Glass and Core Animation. all main-thread. Delegate is the obj-c target for menu
+//! items, buttons, global shortcuts and the timer, and owns the App state in a RefCell ivar.
 
 mod activity;
 mod bead;
@@ -45,7 +44,7 @@ use break_screen::BreakScreen;
 use hotkey::Hotkeys;
 use pre_break_dialog::{HandOff, PreBreakDialog};
 
-/// embedded, so the icon travels with the binary, whether omma runs from the .app or bare
+/// embedded so it travels with the binary whether launched from .app or bare
 const TRAY_ICON_SVG: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tray-icon.svg"));
 const TRAY_ICON_INCOMING_SVG: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -62,7 +61,7 @@ const ACCESSIBILITY_SETTINGS: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
 /// None if the bytes fail to decode. the status item then shows a text glyph.
-/// `description` is what VoiceOver reads for the icon
+/// `description` is what VoiceOver reads for the icon.
 fn tray_icon_image(bytes: &[u8], description: &str) -> Option<Retained<NSImage>> {
     let data = NSData::with_bytes(bytes);
     let image = NSImage::initWithData(NSImage::alloc(), &data)?;
@@ -125,7 +124,7 @@ struct MacUi {
     tray_icon_disabled: Option<Retained<NSImage>>,
     enable_item: Option<Retained<NSMenuItem>>,
     status_item_label: Option<Retained<NSMenuItem>>,
-    /// why do-not-disturb held off the last break. hidden while there is no reason
+    /// why do-not-disturb held off the last break. hidden while there's no reason
     suppressed_item: Option<Retained<NSMenuItem>>,
     /// a heading and the error itself, which opens the config file when clicked. hidden
     /// while the config is fine
@@ -138,7 +137,7 @@ struct MacUi {
     hotkeys: Hotkeys,
     /// the warning's bead as it hid, which the next break screen flies its bead in from
     hand_off: Option<HandOff>,
-    /// set up by the first sync
+    /// set up by the first `sync`
     timer: Option<Retained<NSTimer>>,
 }
 
@@ -183,9 +182,8 @@ define_class!(
             self.act(Action::Pause(u64::try_from(sender.tag()).unwrap_or(0)));
         }
 
-        /// opens the file with the state not borrowed. Launch Services can run a nested event
-        /// loop, and a tick in that loop borrows the state. if the state is still borrowed, the
-        /// tick panics
+        /// opens the file with the state unborrowed. if Launch Services ran a nested event
+        /// loop, a tick inside it would borrow the state again and panic.
         #[unsafe(method(openConfig:))]
         fn open_config(&self, _sender: *mut AnyObject) {
             let path = self.with_app(|app| app.config_path().to_path_buf());
@@ -340,8 +338,8 @@ impl MacUi {
         self.apply_status_icon(TrayIcon::Normal);
     }
 
-    /// under the menu bar icon, on the bar's bottom edge, in screen coordinates: where the
-    /// warning's bead hangs from. None when the icon is not on any display, as when the menu
+    /// under the menu-bar icon, on the bar's bottom edge, in screen coordinates: where the
+    /// warning's bead hangs from. None when the icon isn't on any display, as when the menu
     /// bar is too full for it
     fn status_anchor(&self) -> Option<NSPoint> {
         let button = self.status_item.as_ref()?.button(self.mtm)?;
@@ -378,7 +376,7 @@ impl MacUi {
                 &key,
             )
         };
-        // SAFETY: the item does not retain its target, and the delegate lives as long as the
+        // SAFETY: the item doesn't retain its target, and the delegate lives as long as the
         // app
         unsafe { item.setTarget(Some(target)) };
         menu.addItem(&item);
@@ -581,9 +579,9 @@ impl Ui for MacUi {
         self.apply_status_icon(icon);
     }
 
-    /// the timer runs in the common run-loop modes, so ticks keep coming while the status
-    /// menu is open. that is safe for re-entrancy, because menu tracking starts from event
-    /// dispatch, never while the delegate's RefCell is borrowed
+    /// the timer runs in the common run-loop modes so ticks keep coming while the status
+    /// menu is open. that's re-entrancy-safe, because menu tracking starts from event
+    /// dispatch, never while the delegate's RefCell is borrowed.
     fn set_fast_ticks(&mut self, fast: bool) {
         if let Some(timer) = self.timer.take() {
             timer.invalidate();
@@ -621,14 +619,14 @@ fn show_line(item: &NSMenuItem, line: Option<&MenuLine>) {
     item.setHidden(line.is_none());
 }
 
-/// false if `url` does not parse or no app takes it
+/// false if `url` doesn't parse or no app takes it
 fn open_url(url: &str) -> bool {
     NSURL::URLWithString(&NSString::from_str(url))
         .is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url))
 }
 
-/// opens the config file in the app set for it, or else in the default text editor. it first
-/// creates a missing file from the defaults
+/// opens the config file in the app set for it, or else in the default text editor. a
+/// missing file is created from the defaults first.
 fn open_config_file(path: &Path) {
     if !app::ensure_config_file(path) {
         return;
@@ -637,7 +635,7 @@ fn open_config_file(path: &Path) {
         return;
     }
     // `open` waits for Launch Services, so it runs off the main thread. it says why on stderr
-    // when it fails
+    // when it fails.
     let path = path.to_path_buf();
     std::thread::spawn(move || {
         let opened = std::process::Command::new("open")

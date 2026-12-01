@@ -21,15 +21,14 @@ use format::{capitalized, shorten};
 
 /// the tray icon blinks, and the timer ticks fast, this many seconds before the warning
 const INCOMING_WINDOW_SECS: u64 = 60;
-/// while a countdown is on screen or the tray icon blinks. it is under a second, so a tick
-/// that lands near a deadline does not make digits linger or jump. the core works from
-/// deadlines either way
+/// while a countdown is on screen or the tray icon blinks. sub-second so a tick landing
+/// near a deadline doesn't make digits linger or jump. the core is deadline-based either way.
 pub const FAST_TICK: Duration = Duration::from_millis(200);
 pub const SLOW_TICK: Duration = Duration::from_secs(1);
-/// omma checks the config file for changes at most this often
+/// the config file is checked for changes at most this often
 const CONFIG_POLL: Duration = Duration::from_secs(1);
-/// the config error, do-not-disturb and problem items show at most this many characters.
-/// their tooltips show the whole text
+/// the config error, do-not-disturb and problem items are cut to this many characters.
+/// their tooltips show the whole text.
 pub const MENU_CHARS: usize = 72;
 /// the docs, from their first page
 pub const HELP_URL: &str = "https://museslabs.org/docs/omma/introduction/";
@@ -40,8 +39,8 @@ pub const PAUSES: [(&str, u64); 4] = [
     ("For 2 hours", 2 * 60 * 60),
     ("For the rest of the day", 0),
 ];
-/// each half of the tray icon's blink lasts a whole number of fast ticks. if not, the ticks,
-/// which change the icon, catch one half late and the next early
+/// each half of the tray icon's blink lasts a whole number of fast ticks. otherwise the
+/// ticks, which are what change the icon, would catch one half late and the next early
 const BLINK_HALF_MS: u128 = 600;
 
 /// a shortcut that acts on the warning from any app
@@ -91,10 +90,10 @@ pub struct MenuLine {
 /// what went wrong outside the config file. each one shows in the menu and in `omma --status`
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Problems {
-    /// why a break's image did not load. it stays until a break shows its image or the
+    /// why a break's image didn't load. it stays until a break shows its image or the
     /// config reloads
     pub image: Option<String>,
-    /// the shortcuts that the last warning failed to take
+    /// the shortcuts the last warning couldn't take
     pub shortcuts: Option<String>,
     /// a window rule is on without the access it needs
     pub window_access: Option<String>,
@@ -128,7 +127,7 @@ impl Problems {
     }
 }
 
-/// what takes the place of a config file with an error
+/// what stands in for a config file with an error
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fallback {
     Defaults,
@@ -253,8 +252,7 @@ pub struct App<U: Ui> {
     config_error: Option<(ConfigError, Fallback)>,
     ipc: Server,
     problems: Problems,
-    /// the user closed the warning without skipping or postponing. cleared when the warning
-    /// ends
+    /// the user closed the warning without skipping or postponing; cleared when it ends
     warning_dismissed: bool,
     /// why do-not-disturb held off the last break, while omma waits for the next one
     suppressed: Option<String>,
@@ -265,8 +263,8 @@ pub struct App<U: Ui> {
 }
 
 impl<U: Ui> App<U> {
-    /// `config_error` tells why the file at `config_path` did not load, and `config` then
-    /// holds the defaults. call `sync` once the platform's widgets are up
+    /// `config_error` is why the file at `config_path` didn't load, with the defaults in its
+    /// place. call `sync` once the platform's widgets are up
     pub fn new(
         mut ui: U,
         config: Config,
@@ -314,8 +312,8 @@ impl<U: Ui> App<U> {
         }
 
         self.maybe_reload_config(now);
-        // while the access is missing, each tick checks again, so a grant clears the item at
-        // once
+        // while the access is missing, each tick checks again, so a grant clears the item
+        // at once
         if self.problems.window_access.is_some() {
             self.check_window_access();
         }
@@ -325,7 +323,7 @@ impl<U: Ui> App<U> {
         self.react(now, event);
     }
 
-    /// runs a user action, then brings the widgets in line
+    /// runs a user action, then lets the app react to it
     pub fn act(&mut self, now: SystemTime, action: Action) {
         let event = match action {
             Action::TakeBreak(kind) => self.core.take_break(now, kind),
@@ -342,8 +340,8 @@ impl<U: Ui> App<U> {
             }
             Action::Skip => self.core.skip(now),
             Action::Postpone => self.core.postpone(now),
-            // a press queued before the warning ended, or before the user dismissed it,
-            // arrives after omma released its shortcuts. then it does nothing
+            // a global shortcut whose press was queued before the warning ended or was
+            // dismissed arrives after its shortcuts were released; then it does nothing
             Action::Shortcut(key) => self
                 .shown
                 .hotkeys
@@ -478,7 +476,7 @@ impl<U: Ui> App<U> {
     }
 
     /// the status line, why do-not-disturb held off the last break, the config file's error
-    /// and the problems. each one that exists gets its own line
+    /// and the problems, each on its own line when there is one
     fn status_report(&self, now: SystemTime) -> String {
         let error = self
             .config_error
@@ -535,8 +533,8 @@ impl<U: Ui> App<U> {
         }
     }
 
-    /// the only place that shows or hides the warning and the break screen. every widget
-    /// follows the core's phase, and `sync` touches each one only when what it shows changes
+    /// the only place the warning and the break screen are shown or hidden. every widget
+    /// follows the core's phase, and each is touched only when what it shows changes.
     pub fn sync(&mut self, now: SystemTime) {
         let phase = self.core.phase();
         let remaining = self.core.remaining(now);
@@ -553,7 +551,7 @@ impl<U: Ui> App<U> {
         // do-not-disturb and play the sound, but shows nothing
         let show_warning =
             warning && !self.config.schedule.pre_break_warning.is_zero() && !self.warning_dismissed;
-        // the global shortcuts follow the warning, whether or not its window opened
+        // the global shortcuts follow the warning, whether or not its window could open
         if show_warning != self.shown.hotkeys {
             if show_warning {
                 let refused = self.ui.hold_shortcuts(&warning_shortcuts(&self.config));
@@ -589,7 +587,7 @@ impl<U: Ui> App<U> {
                         .show_break(self.core.current(), remaining.unwrap_or(0), buttons);
                 // a break gets one screen, so this runs once per break, as start_countdown_at
                 // requires. building takes time, so the countdown starts from the clock after
-                // the build, and `now` stays the time when the app asked for the screen
+                // it, and `now` stays when the screen was asked for.
                 if let Some(built) = built {
                     let built_at = SystemTime::now();
                     self.core.start_countdown_at(now, built_at + built.settling);
@@ -709,7 +707,7 @@ impl<U: Ui> App<U> {
     }
 
     /// rereads the config file. after an error the config in effect stays, and the menu
-    /// shows the error until the file loads
+    /// shows the error until the file loads.
     fn reload_config(&mut self) -> Reply {
         self.config_mtime = file_mtime(&self.config_path);
         match Config::from_file(&self.config_path) {
@@ -738,7 +736,7 @@ impl<U: Ui> App<U> {
         )
     }
 
-    /// asks for window access when `new` needs it and the config it replaces did not
+    /// asks for window access when `new` needs it and the config it replaces didn't
     fn apply_config(&mut self, new: Config) {
         self.core.reconfigure(new.schedule.clone());
         if self.ui.needs_window_access(&new.do_not_disturb)
