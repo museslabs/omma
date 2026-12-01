@@ -170,6 +170,10 @@ You can also start omma with the graphical session, as a systemd user service.
    systemctl --user enable --now omma
    ```
 
+systemd restarts omma after a crash or a failed start. If omma is already
+running, for example from the config of your compositor, the service stops and
+stays stopped.
+
 ### The desktop file
 
 The desktop portal knows apps by their desktop file. It gives global shortcuts

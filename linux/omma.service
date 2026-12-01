@@ -9,7 +9,10 @@ After=graphical-session.target
 
 [Service]
 ExecStart=%h/.cargo/bin/omma
+# restart after a crash or a failed start, but not when omma exits with 1 because another
+# copy of omma is already running
 Restart=on-failure
+RestartPreventExitStatus=1
 
 [Install]
 WantedBy=graphical-session.target
