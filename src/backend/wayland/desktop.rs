@@ -41,7 +41,7 @@ pub enum Message {
     OpenHelp,
     Appearance(Appearance),
     Shortcut(WarningKey),
-    ShortcutsBound(Result<portal::Answer, String>),
+    ShortcutsBound(Result<portal::Answer, portal::Failure>),
     /// the triggers that the user gave the shortcuts in the desktop's settings
     ShortcutsChanged(Vec<(WarningKey, String)>),
 }
@@ -395,7 +395,7 @@ impl Ui for Desktop {
             return Vec::new();
         }
         match &self.shortcuts.bound {
-            Binding::Failed(why) => vec![why.clone()],
+            Binding::Failed(failure) => vec![failure.why.clone()],
             _ => Vec::new(),
         }
     }

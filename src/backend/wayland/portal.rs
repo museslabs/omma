@@ -3,9 +3,11 @@
 //! and sends what it hears to the event loop.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use xkbcommon::xkb;
 use zbus::blocking::{Connection, MessageIterator, Proxy};
@@ -136,7 +138,25 @@ pub enum Binding {
         keys: Vec<(WarningKey, KeySpec)>,
         triggers: Vec<(WarningKey, String)>,
     },
-    Failed(String),
+    Failed(Failure),
+}
+
+/// why the desktop did not bind the shortcuts
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub why: String,
+    /// false when the user turned the shortcuts down. omma asks for the same keys again only
+    /// when the problem may have gone away
+    pub retry: bool,
+}
+
+impl Failure {
+    fn new(why: impl Into<String>) -> Failure {
+        Failure {
+            why: why.into(),
+            retry: true,
+        }
+    }
 }
 
 /// the warning's global shortcuts, through the GlobalShortcuts portal. they are bound once,
@@ -185,7 +205,13 @@ impl Shortcuts {
     }
 
     fn send(&mut self, keys: Vec<(WarningKey, KeySpec)>) {
-        if keys == self.asked && self.bound != Binding::None {
+        // keys that failed are asked for again, unless the user turned them down
+        let settled = match &self.bound {
+            Binding::None => false,
+            Binding::Pending | Binding::Held { .. } => true,
+            Binding::Failed(failure) => !failure.retry,
+        };
+        if keys == self.asked && settled {
             return;
         }
         self.asked = keys.clone();
@@ -199,7 +225,7 @@ impl Shortcuts {
                 }
             }
             _ if !self.asked.is_empty() => {
-                self.bound = Binding::Failed("can't listen for global shortcuts".into());
+                self.bound = Binding::Failed(Failure::new("can't listen for global shortcuts"));
             }
             _ => {}
         }
@@ -210,11 +236,15 @@ impl Shortcuts {
         self.holding = true;
     }
 
-    /// the warning is gone. a request that waited for it goes out now
+    /// the warning is gone. a request that waited for it goes out now. keys that failed are
+    /// asked for again, for the warnings to come: the user can have installed the desktop
+    /// file or a portal since
     pub fn release(&mut self) {
         self.holding = false;
         if let Some(keys) = self.deferred.take() {
             self.send(keys);
+        } else if matches!(&self.bound, Binding::Failed(failure) if failure.retry) {
+            self.send(self.asked.clone());
         }
     }
 
@@ -223,11 +253,11 @@ impl Shortcuts {
     }
 
     /// the portal's answer to the latest request
-    pub fn answered(&mut self, result: Result<Answer, String>) {
+    pub fn answered(&mut self, result: Result<Answer, Failure>) {
         self.bound = match result {
             Ok((keys, _)) if keys.is_empty() => Binding::None,
             Ok((keys, triggers)) => Binding::Held { keys, triggers },
-            Err(why) => Binding::Failed(why),
+            Err(failure) => Binding::Failed(failure),
         };
     }
 
@@ -317,6 +347,65 @@ fn coalesce(
         })
 }
 
+/// what `request` says when the user cancelled the portal's dialog
+const CANCELLED: &str = "the request was cancelled";
+
+/// a connection to the session bus, and the threads that pass on its portal signals
+struct Link {
+    bus: Connection,
+    /// whether the portal took omma's app id on this connection
+    registered: bool,
+    /// when omma's desktop file last changed, as it was when omma registered
+    desktop_file: Option<SystemTime>,
+    session: Arc<Mutex<Option<OwnedObjectPath>>>,
+    /// set when a new link takes over, so that this one's threads stop passing signals on
+    retired: Arc<AtomicBool>,
+}
+
+impl Link {
+    fn open(lost: &Sender<Request>, waker: &Waker) -> zbus::Result<Link> {
+        let bus = Connection::session()?;
+        let desktop_file = desktop_file();
+        let registered = register(&bus);
+        let session = Arc::default();
+        let retired = Arc::new(AtomicBool::new(false));
+        listen(&bus, &session, waker);
+        watch(&bus, &session, lost.clone(), &retired);
+        Ok(Link {
+            bus,
+            registered,
+            desktop_file,
+            session,
+            retired,
+        })
+    }
+
+    fn retire(&self) {
+        self.retired.store(true, Ordering::Relaxed);
+    }
+}
+
+/// when omma's desktop file last changed, in the folders where the portal looks for it. None
+/// when there is none
+fn desktop_file() -> Option<SystemTime> {
+    let absolute = |dir: PathBuf| dir.is_absolute().then_some(dir);
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .and_then(absolute)
+        .or_else(|| std::env::home_dir().map(|home| home.join(".local/share")));
+    let data_dirs = std::env::var("XDG_DATA_DIRS")
+        .ok()
+        .filter(|dirs| !dirs.is_empty())
+        .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    data_home
+        .into_iter()
+        .chain(data_dirs.split(':').map(PathBuf::from).filter_map(absolute))
+        .find_map(|dir| {
+            let file = dir.join("applications").join(format!("{APP_ID}.desktop"));
+            std::fs::metadata(file).and_then(|m| m.modified()).ok()
+        })
+}
+
 /// registers omma's app id with the portal, which a portal needs before it gives global
 /// shortcuts to an app outside a sandbox. it must come before any other portal call on the
 /// connection. an older portal needs none. false when the portal refused it
@@ -332,35 +421,40 @@ fn register(bus: &Connection) -> bool {
 /// binds each request's keys in a session of their own, and binds them again when the portal
 /// loses the session. other threads send the presses and changed triggers of the session
 fn serve(requests: Receiver<Request>, lost: Sender<Request>, waker: Waker) {
-    let bus = match Connection::session() {
-        Ok(bus) => bus,
+    let mut link = match Link::open(&lost, &waker) {
+        Ok(link) => link,
         Err(e) => {
             for request in requests {
                 if matches!(&request, Request::Bind(keys) if !keys.is_empty()) {
-                    waker.send(Message::ShortcutsBound(Err(format!(
+                    waker.send(Message::ShortcutsBound(Err(Failure::new(format!(
                         "can't take global shortcuts without a session bus: {e}"
-                    ))));
+                    )))));
                 }
             }
             return;
         }
     };
-    let mut registered = register(&bus);
-    let session: Arc<Mutex<Option<OwnedObjectPath>>> = Arc::default();
-    listen(&bus, &session, &waker);
-    watch(&bus, &session, lost);
     // the keys of the latest request, which a lost session binds again
     let mut keys = Vec::new();
     while let Ok(first) = requests.recv() {
         let (was_lost, asked) = coalesce(std::iter::once(first).chain(requests.try_iter()));
-        let old = session.lock().expect("never poisoned").take();
+        let old = link.session.lock().expect("never poisoned").take();
         if was_lost {
             // the portal that comes back knows neither omma nor its session
-            registered = register(&bus);
+            link.registered = register(&link.bus);
         } else if let Some(old) = old
-            && let Ok(proxy) = Proxy::new(&bus, PORTAL, old, SESSION)
+            && let Ok(proxy) = Proxy::new(&link.bus, PORTAL, old, SESSION)
         {
             let _ = proxy.call_method("Close", &());
+        }
+        // a portal that refused omma's app id can take it once the desktop file is installed
+        // or fixed. it takes an app id only on a connection that made no other portal call
+        if !link.registered
+            && desktop_file() != link.desktop_file
+            && let Ok(new) = Link::open(&lost, &waker)
+        {
+            link.retire();
+            link = new;
         }
         match asked {
             Some(asked) => keys = asked,
@@ -371,19 +465,23 @@ fn serve(requests: Receiver<Request>, lost: Sender<Request>, waker: Waker) {
             waker.send(Message::ShortcutsBound(Ok((Vec::new(), Vec::new()))));
             continue;
         }
-        let result = bind(&bus, &keys).map(|(path, triggers)| {
-            *session.lock().expect("never poisoned") = Some(path);
+        let result = bind(&link.bus, &keys).map(|(path, triggers)| {
+            *link.session.lock().expect("never poisoned") = Some(path);
             (keys.clone(), triggers)
         });
         waker.send(Message::ShortcutsBound(result.map_err(|e| {
             let instead = "bind omma --skip and omma --postpone in your compositor";
-            if registered {
+            let why = if link.registered {
                 format!("can't take global shortcuts: {e}. {instead} instead")
             } else {
                 format!(
                     "can't take global shortcuts: the desktop portal doesn't know omma. install \
                      {APP_ID}.desktop as the README says, or {instead}"
                 )
+            };
+            Failure {
+                why,
+                retry: e != CANCELLED,
             }
         })));
     }
@@ -464,7 +562,12 @@ fn listen(bus: &Connection, session: &Arc<Mutex<Option<OwnedObjectPath>>>, waker
 
 /// tells the worker when the portal loses the session: when the portal's bus name loses its
 /// owner, as when it restarts, and when the portal closes the session
-fn watch(bus: &Connection, session: &Arc<Mutex<Option<OwnedObjectPath>>>, lost: Sender<Request>) {
+fn watch(
+    bus: &Connection,
+    session: &Arc<Mutex<Option<OwnedObjectPath>>>,
+    lost: Sender<Request>,
+    retired: &Arc<AtomicBool>,
+) {
     let owner = zbus::MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
         .sender("org.freedesktop.DBus")
@@ -473,7 +576,11 @@ fn watch(bus: &Connection, session: &Arc<Mutex<Option<OwnedObjectPath>>>, lost: 
         .and_then(|rule| rule.add_arg(PORTAL))
         .map(|rule| rule.build());
     let restarted = lost.clone();
+    let retired = Arc::clone(retired);
     on_signals(bus, owner, "omma-portal-owner", move |signal| {
+        if retired.load(Ordering::Relaxed) {
+            return;
+        }
         // the name, the owner before and the owner after. a portal that starts on demand had
         // no owner before, and loses nothing
         if let Ok((_, before, _)) = signal.body().deserialize::<(String, String, String)>()
@@ -629,7 +736,7 @@ fn request(
         .map_err(|e| e.to_string())?;
     match code {
         0 => Ok(results),
-        1 => Err("the request was cancelled".into()),
+        1 => Err(CANCELLED.into()),
         _ => Err("the desktop refused".into()),
     }
 }
@@ -697,6 +804,35 @@ mod tests {
         shortcuts.release();
         assert_eq!(rx.try_recv(), Ok(Request::Bind(keys("ctrl+k"))));
         assert_eq!(shortcuts.bound, Binding::Pending);
+    }
+
+    #[test]
+    fn failed_keys_are_asked_for_again_unless_the_user_turned_them_down() {
+        let (tx, rx) = mpsc::channel();
+        let mut shortcuts = Shortcuts::with(Some(tx));
+        shortcuts.bind(keys("ctrl+s"));
+        assert_eq!(rx.try_recv(), Ok(Request::Bind(keys("ctrl+s"))));
+        shortcuts.answered(Err(Failure::new("no portal")));
+        // a config change with the same keys tries again
+        shortcuts.bind(keys("ctrl+s"));
+        assert_eq!(rx.try_recv(), Ok(Request::Bind(keys("ctrl+s"))));
+        shortcuts.answered(Err(Failure::new("no portal")));
+        // and so does the end of each warning
+        shortcuts.hold();
+        shortcuts.release();
+        assert_eq!(rx.try_recv(), Ok(Request::Bind(keys("ctrl+s"))));
+
+        shortcuts.answered(Err(Failure {
+            why: CANCELLED.into(),
+            retry: false,
+        }));
+        shortcuts.hold();
+        shortcuts.release();
+        shortcuts.bind(keys("ctrl+s"));
+        assert!(rx.try_recv().is_err());
+        // other keys are a new question
+        shortcuts.bind(keys("ctrl+k"));
+        assert_eq!(rx.try_recv(), Ok(Request::Bind(keys("ctrl+k"))));
     }
 
     #[test]

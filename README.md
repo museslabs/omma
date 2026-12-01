@@ -189,6 +189,12 @@ The portal accepts the desktop file only if it finds the program that the file
 runs. If `omma` is not in `/usr/bin` or `/usr/local/bin`, set the `Exec` line to
 the full path, for example `Exec=/home/you/.cargo/bin/omma`.
 
+If the portal turns the shortcuts down, the menu shows a ⚠ item, and omma asks
+again after each warning and when you save the config. You do not need to
+restart omma after you install or fix the desktop file. If you cancel the
+dialog that asks you to confirm the shortcuts, omma asks again only when you
+change the shortcuts.
+
 ### Accessibility
 
 On macOS, the fullscreen and window-title rules of

@@ -163,8 +163,8 @@ fn handle(app: &mut App<Desktop>, message: Message) {
             }
         }
         Message::ShortcutsBound(result) => {
-            if let Err(why) = &result {
-                log!("{why}");
+            if let Err(failure) = &result {
+                log!("{}", failure.why);
             }
             app.ui.shortcuts.answered(result);
         }
