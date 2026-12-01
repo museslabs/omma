@@ -176,9 +176,15 @@ impl BreakScreen {
             .unwrap_or_else(|| outputs[0].0.clone());
 
         // the image is softened for each display's size, as it will fill it. solid surfaces
-        // show none
+        // show none, but a path that leads to no image is still a problem, as on macOS
         let image = brk.image.clone().filter(|_| !look.solid);
-        let mut image_result = brk.image.as_ref().map(|_| Ok(()));
+        let mut image_result = brk.image.as_deref().map(|path| {
+            if image.is_some() || picture::readable(path) {
+                Ok(())
+            } else {
+                Err(picture::problem(path))
+            }
+        });
         let mut bitmaps = Vec::new();
         for (_, size) in &outputs {
             let bitmap = image.as_deref().and_then(|path| {

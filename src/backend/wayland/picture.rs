@@ -47,6 +47,12 @@ pub fn problem(path: &Path) -> String {
     format!("can't show {} as an image", path.display())
 }
 
+/// whether `path` looks like an image that omma can read, from its header alone. high
+/// contrast shows no image, so omma does not decode one then
+pub fn readable(path: &Path) -> bool {
+    image::image_dimensions(path).is_ok()
+}
+
 /// how much to shrink a `width` by `height` image for its softened bitmap, and the blur to
 /// give that bitmap, in its pixels
 fn bitmap_for(width: f64, height: f64, size: (u32, u32)) -> (f64, f64) {
@@ -158,6 +164,19 @@ mod tests {
         let blurred = gaussian(dot, 2.0);
         assert!(blurred.get_pixel(10, 10)[3] < 255);
         assert!(blurred.get_pixel(12, 10)[3] > 0);
+    }
+
+    #[test]
+    fn only_a_file_with_an_image_header_is_readable() {
+        let dir = std::env::temp_dir().join(format!("omma-picture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("dot.png");
+        RgbaImage::new(2, 2).save(&image).unwrap();
+        let text = dir.join("notes.png");
+        std::fs::write(&text, "not an image").unwrap();
+        let readable_all = [&image, &text, &dir.join("gone.png")].map(|path| readable(path));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(readable_all, [true, false, false]);
     }
 
     #[test]
