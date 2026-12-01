@@ -139,7 +139,13 @@ fn run_loop(
         }
         if now >= next_tick {
             app.tick(SystemTime::now());
-            next_tick = now + app.ui.tick;
+            // from the deadline, not from now, so the ticks keep to a grid and each half of
+            // the tray icon's blink gets the same number of them. after a stall, such as a
+            // suspend, a new grid starts rather than the missed ticks running at once
+            next_tick += app.ui.tick;
+            if next_tick <= now {
+                next_tick = now + app.ui.tick;
+            }
             tick = app.ui.tick;
         }
     }
