@@ -244,9 +244,9 @@ pub struct App<U: Ui> {
     /// why do-not-disturb held off the last break, while omma waits for the next one
     suppressed: Option<String>,
     shown: Shown,
-    /// the `--quit` that ends the process. its connection closes as the process exits,
-    /// so `omma --quit` returns once omma is gone
-    quitting: Option<Request>,
+    /// each `--quit` that ends the process. their connections close as the process exits,
+    /// so every `omma --quit` returns once omma is gone
+    quitting: Vec<Request>,
 }
 
 impl<U: Ui> App<U> {
@@ -279,7 +279,7 @@ impl<U: Ui> App<U> {
             warning_dismissed: false,
             suppressed: None,
             shown: Shown::default(),
-            quitting: None,
+            quitting: Vec::new(),
         };
         app.check_window_access();
         app
@@ -353,7 +353,7 @@ impl<U: Ui> App<U> {
         let (event, reply) = self.run_command(now, request.command);
         request.reply(&reply);
         if request.command == Command::Quit {
-            self.quitting = Some(request);
+            self.quitting.push(request);
             self.ui.quit();
         }
         event
