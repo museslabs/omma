@@ -158,6 +158,7 @@ fn handle(app: &mut App<Desktop>, message: Message) {
         Message::OpenHelp => desktop::open(HELP_URL),
         Message::Appearance(appearance) => app.ui.set_appearance(appearance),
         Message::Shortcut(key) => {
+            app.ui.shortcuts.pressed(key);
             if app.ui.shortcuts.holding() {
                 app.act(SystemTime::now(), Action::Shortcut(key));
             }

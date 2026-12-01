@@ -396,7 +396,11 @@ impl Ui for Desktop {
         }
         match &self.shortcuts.bound {
             Binding::Failed(failure) => vec![failure.why.clone()],
-            _ => Vec::new(),
+            _ => self
+                .shortcuts
+                .untriggered_problem(keys)
+                .into_iter()
+                .collect(),
         }
     }
 

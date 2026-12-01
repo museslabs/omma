@@ -371,9 +371,12 @@ On Linux, `super` is another name for `cmd`, and both work. omma gets the
 shortcuts from the desktop portal, which needs [the desktop file](#the-desktop-file).
 KDE asks you to confirm the shortcuts. Hyprland lists them as
 `com.museslabs.omma:skip` and `com.museslabs.omma:postpone`, and you bind them
-with its `global` dispatcher. If your compositor has no portal, bind
-`omma --skip` and `omma --postpone` to keys instead. For Sway, add these lines to
-its config:
+with its `global` dispatcher. If the desktop takes a shortcut but gives it no
+key, the menu shows a ⚠ item until you give it one in the settings of the
+desktop. A desktop such as Hyprland does not say which key you gave a shortcut,
+so there the item goes away once you press the shortcut. If your compositor has
+no portal, bind `omma --skip` and `omma --postpone` to keys instead. For Sway,
+add these lines to its config:
 
 ```text
 bindsym $mod+Shift+s exec omma --skip

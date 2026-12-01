@@ -171,6 +171,9 @@ pub struct Shortcuts {
     /// keys that the config asked for while the warning held its shortcuts. they are bound
     /// when the warning lets go, so that an open warning keeps the shortcuts it shows
     deferred: Option<Vec<(WarningKey, KeySpec)>>,
+    /// the keys pressed since the desktop bound them. a press shows that a key has a
+    /// trigger, also on a desktop that does not describe it
+    pressed: Vec<WarningKey>,
 }
 
 impl Shortcuts {
@@ -191,6 +194,7 @@ impl Shortcuts {
             bound: Binding::None,
             holding: false,
             deferred: None,
+            pressed: Vec::new(),
         }
     }
 
@@ -254,11 +258,42 @@ impl Shortcuts {
 
     /// the portal's answer to the latest request
     pub fn answered(&mut self, result: Result<Answer, Failure>) {
+        self.pressed.clear();
         self.bound = match result {
             Ok((keys, _)) if keys.is_empty() => Binding::None,
             Ok((keys, triggers)) => Binding::Held { keys, triggers },
             Err(failure) => Binding::Failed(failure),
         };
+    }
+
+    /// a press of `key`, from any app, while the warning shows or not
+    pub fn pressed(&mut self, key: WarningKey) {
+        if !self.pressed.contains(&key) {
+            self.pressed.push(key);
+        }
+    }
+
+    /// what the menu says when the desktop bound some of `keys` with no trigger. the user
+    /// gives them one in the desktop's settings, as on Hyprland, where omma's shortcuts have
+    /// none until its config binds them
+    pub fn untriggered_problem(&self, keys: &[(WarningKey, KeySpec)]) -> Option<String> {
+        if !matches!(self.bound, Binding::Held { .. }) {
+            return None;
+        }
+        let names: Vec<&str> = keys
+            .iter()
+            .filter(|(key, _)| self.trigger(*key).is_none() && !self.pressed.contains(key))
+            .map(|(key, _)| match key {
+                WarningKey::Skip => "warning_skip",
+                WarningKey::Postpone => "warning_postpone",
+            })
+            .collect();
+        let named = match names.as_slice() {
+            [] => return None,
+            [one] => (*one).to_owned(),
+            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+        };
+        Some(format!("{named} got no key from the desktop"))
     }
 
     /// the triggers that the user gave the shortcuts in the desktop's settings, for the hints
@@ -833,6 +868,30 @@ mod tests {
         // other keys are a new question
         shortcuts.bind(keys("ctrl+k"));
         assert_eq!(rx.try_recv(), Ok(Request::Bind(keys("ctrl+k"))));
+    }
+
+    #[test]
+    fn a_key_with_no_trigger_is_a_problem_until_it_is_pressed() {
+        let mut shortcuts = Shortcuts::with(None);
+        let asked = vec![
+            (WarningKey::Skip, "ctrl+s".parse().unwrap()),
+            (WarningKey::Postpone, "ctrl+p".parse().unwrap()),
+        ];
+        shortcuts.answered(Ok((asked.clone(), Vec::new())));
+        let problem = shortcuts.untriggered_problem(&asked).unwrap();
+        assert_eq!(
+            problem,
+            "warning_skip and warning_postpone got no key from the desktop"
+        );
+        assert!(problem.chars().count() <= crate::app::MENU_CHARS);
+        // a desktop that does not describe its triggers still sends the presses
+        shortcuts.pressed(WarningKey::Skip);
+        assert_eq!(
+            shortcuts.untriggered_problem(&asked).as_deref(),
+            Some("warning_postpone got no key from the desktop")
+        );
+        shortcuts.triggers_changed(vec![(WarningKey::Postpone, "Ctrl+P".into())]);
+        assert_eq!(shortcuts.untriggered_problem(&asked), None);
     }
 
     #[test]
