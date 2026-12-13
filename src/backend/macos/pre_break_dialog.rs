@@ -14,14 +14,14 @@ use objc2_foundation::{MainThreadMarker, NSPoint, NSPointInRect, NSRect, NSSize,
 use objc2_quartz_core::CACurrentMediaTime;
 
 use super::charm::Charm;
-use super::glass_button::{
-    ButtonHost, Buttons, GlassButtonStyle, Shortcut, Surface, make_glass_button,
-};
+use super::glass_button::{ButtonHost, GlassButtonStyle, Shortcut, Surface, make_glass_button};
 use super::panel::{
     CROSS_FADE, Fill, LabelStyle, Panel, after, animations_on, arrive, attach_blur, blur_out,
     blur_radius, detach_blur_after, fade, make_label, make_panel, presented, solid_surfaces,
     system_is_dark,
 };
+use crate::app::Buttons;
+use crate::app::format::fmt_warning;
 
 const BUTTON_H: f64 = 40.0;
 /// from the capsule's edge to its buttons, and to the top of its text
@@ -158,7 +158,7 @@ impl PreBreakDialog {
         );
         // as wide as the longest count, to keep any count inside the capsule
         countdown.sizeToFit();
-        countdown.setStringValue(&NSString::from_str(&fmt_seconds(seconds_until_break)));
+        countdown.setStringValue(&NSString::from_str(&fmt_warning(seconds_until_break)));
 
         let mut row = Vec::new();
         if let Some(postpone) = buttons.postpone {
@@ -347,7 +347,7 @@ impl PreBreakDialog {
 
     pub fn update_countdown(&self, seconds_until_break: u64) {
         if let Some(shown) = &self.shown {
-            let text = NSString::from_str(&fmt_seconds(seconds_until_break));
+            let text = NSString::from_str(&fmt_warning(seconds_until_break));
             shown.countdown.setStringValue(&text);
         }
     }
@@ -459,26 +459,4 @@ pub fn hanging_bead(anchor: NSPoint) -> NSRect {
         NSPoint::new(anchor.x - BEAD / 2.0, anchor.y - THREAD - BEAD),
         NSSize::new(BEAD, BEAD),
     )
-}
-
-/// "9s", or "2:05" from 100 seconds up
-fn fmt_seconds(seconds: u64) -> String {
-    if seconds >= 100 {
-        format!("{}:{:02}", seconds / 60, seconds % 60)
-    } else {
-        format!("{seconds}s")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_warning_counts_in_seconds_then_minutes() {
-        assert_eq!(fmt_seconds(9), "9s");
-        assert_eq!(fmt_seconds(99), "99s");
-        assert_eq!(fmt_seconds(100), "1:40");
-        assert_eq!(fmt_seconds(600), "10:00");
-    }
 }

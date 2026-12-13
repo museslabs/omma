@@ -13,8 +13,9 @@ use objc2_core_graphics::CGColor;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 use objc2_quartz_core::{CACurrentMediaTime, CALayer, CAMediaTiming, CAMediaTimingFunction};
 
-use super::bead::Rgba;
-use super::panel::{Fill, LabelStyle, POP, after, fade, make_label, property, spring};
+use super::panel::{Fill, LabelStyle, after, fade, make_label, property, spring};
+use crate::mati::colour::Rgba;
+use crate::mati::motion::POP;
 
 /// how long the old top half takes to fall edge-on
 const FALL: f64 = 0.15;

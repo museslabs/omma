@@ -22,15 +22,16 @@ use objc2_foundation::{MainThreadMarker, NSPoint, NSPointInRect, NSRect, NSSize,
 use objc2_quartz_core::{CACurrentMediaTime, CALayer, CAMediaTiming, kCAGravityResizeAspectFill};
 
 use super::bead::Bead;
-use super::glass_button::{
-    ButtonHost, Buttons, GlassButtonStyle, Shortcut, Surface, make_glass_button,
-};
+use super::glass_button::{ButtonHost, GlassButtonStyle, Shortcut, Surface, make_glass_button};
 use super::panel::{
-    CROSS_FADE, FLIGHT, Fill, LabelStyle, Panel, SETTLE, after, animations_on, arrive, attach_blur,
-    blur_out, blur_pulse, blur_radius, detach_blur_after, fade, keep_dark, make_label, make_panel,
-    presented, property, scale_about, solid_surfaces, spring, spring_y,
+    CROSS_FADE, Fill, LabelStyle, Panel, after, animations_on, arrive, attach_blur, blur_out,
+    blur_pulse, blur_radius, detach_blur_after, fade, keep_dark, make_label, make_panel, presented,
+    property, scale_about, solid_surfaces, spring, spring_y,
 };
 use super::pre_break_dialog::{HandOff, hanging_bead};
+use crate::app::format::{fmt_count, spoken_count};
+use crate::app::{Built, Buttons};
+use crate::mati::motion::{FLIGHT, SETTLE};
 use crate::queue::Break;
 
 /// dim scrim over the blur, enough to even out a busy desktop into a uniformly dark backdrop
@@ -101,15 +102,6 @@ const BUTTON_STYLE: GlassButtonStyle = GlassButtonStyle {
     title_font_size: 15.0,
     hint_font_size: 12.0,
 };
-
-/// a break screen that `show` put up
-pub struct Built {
-    /// how long after `show` returned the countdown comes into focus: the entrance, or the
-    /// cross-fade under reduced motion
-    pub settling: Duration,
-    /// whether the break's image loaded, or why not. None when the break has no image
-    pub image: Option<Result<(), String>>,
-}
 
 pub struct BreakScreen {
     mtm: MainThreadMarker,
@@ -626,21 +618,6 @@ impl Overlay {
     }
 }
 
-/// a clock-style countdown, with the same format throughout the break
-fn fmt_count(seconds: u64) -> String {
-    format!("{}:{:02}", seconds / 60, seconds % 60)
-}
-
-/// the count as VoiceOver reads it
-fn spoken_count(seconds: u64) -> String {
-    let unit = |n: u64, name: &str| format!("{n} {name}{}", if n == 1 { "" } else { "s" });
-    match (seconds / 60, seconds % 60) {
-        (0, s) => format!("{} remaining", unit(s, "second")),
-        (m, 0) => format!("{} remaining", unit(m, "minute")),
-        (m, s) => format!("{} {} remaining", unit(m, "minute"), unit(s, "second")),
-    }
-}
-
 fn center(rect: NSRect) -> NSPoint {
     NSPoint::new(
         rect.origin.x + rect.size.width / 2.0,
@@ -794,25 +771,6 @@ fn attach_unclipped_blur(layer: &CALayer, resting: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_pupil_keeps_a_clock_format_throughout_the_break() {
-        assert_eq!(fmt_count(0), "0:00");
-        assert_eq!(fmt_count(15), "0:15");
-        assert_eq!(fmt_count(99), "1:39");
-        assert_eq!(fmt_count(100), "1:40");
-        assert_eq!(fmt_count(300), "5:00");
-        assert_eq!(fmt_count(3600), "60:00");
-    }
-
-    #[test]
-    fn voiceover_reads_the_count_in_words() {
-        assert_eq!(spoken_count(0), "0 seconds remaining");
-        assert_eq!(spoken_count(1), "1 second remaining");
-        assert_eq!(spoken_count(15), "15 seconds remaining");
-        assert_eq!(spoken_count(60), "1 minute remaining");
-        assert_eq!(spoken_count(125), "2 minutes 5 seconds remaining");
-    }
 
     #[test]
     fn a_large_image_shrinks_to_a_bitmap_of_two_point_pixels() {

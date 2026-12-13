@@ -17,67 +17,17 @@ use objc2_foundation::{
 };
 use objc2_quartz_core::{CADisplayLink, CALayer};
 
-use super::bead::{Bead, FLAT_MOST};
+use super::bead::Bead;
 use super::break_screen::FLIGHT_DELAY;
 use super::panel::{
-    Fill, POP, Spring, after, arrive, attach_blur, blur_out, blur_radius, detach_blur_after, fade,
-    presented, property, scale_about, spring, without_actions,
+    Fill, after, arrive, attach_blur, blur_out, blur_radius, detach_blur_after, fade, presented,
+    property, scale_about, spring, without_actions,
 };
-
-/// ω² of the swing, per second squared
-const STIFFNESS: f64 = 42.0;
-/// light while it hangs in the warning, letting a swing ring on; heavy as it settles on the
-/// warning's way out
-const DAMPING_FREE: f64 = 1.7;
-const DAMPING_SETTLE: f64 = 14.0;
-/// the swing it drops in with, in radians per second: about 18° to one side
-const DROP_KICK: f64 = 2.0;
-/// left hanging still this long, it stirs again with a smaller swing, to the other side
-/// each time
-const STIR_AFTER: f64 = 3.5;
-const STIR_KICK: f64 = 1.1;
-/// below this angle and speed it counts as hanging still
-const STILL_ANGLE: f64 = 0.035;
-const STILL_SPEED: f64 = 0.2;
-/// the charm swells in from this scale like a bubble, thread and bead as one, and shrinks back
-/// to it. the bead's colour blurs this much as it does
-const BUBBLE_FROM: f64 = 0.95;
-const BUBBLE_BLUR: f64 = 8.0;
-/// how much of a grab around the bead counts, beyond its edge
-const GRAB_SLOP: f64 = 6.0;
-/// the look's springs, critically damped
-const LOOK: Spring = Spring {
-    stiffness: 190.0,
-    damping: 27.0,
-};
-/// the pointer this far from the bead, or further, makes it look all the way over
-const LOOK_REACH: f64 = 140.0;
-/// how hard the menu bar pushes back on a bead swung into it, per radian past where they
-/// meet, and how much of the swing it soaks up. the bead drags against the bar and comes
-/// off at well under half the speed it hit
-const WALL_STIFFNESS: f64 = 250.0;
-const WALL_DAMPING: f64 = 20.0;
-/// a drag presses the bead into the bar less and less far, up to this many radians
-const PRESS_LIMIT: f64 = 0.18;
-/// the top flattens against the bar, and the annoyed lid comes down, on a brisk spring that
-/// barely overshoots
-const BRISK: Spring = Spring {
-    stiffness: 900.0,
-    damping: 51.0,
-};
-/// the top rounds out again slower, as a drop of liquid would, and never past round
-const ROUNDING: Spring = Spring {
-    stiffness: 300.0,
-    damping: 35.0,
-};
-/// pressed this many points into the bar, the bead gets annoyed, and stays annoyed this long
-/// after
-const ANNOY_AT: f64 = 3.0;
-const ANNOY_HOLD: f64 = 0.6;
-/// the lid lifts slower than it came down, with a little bounce
-const RAISING: Spring = Spring {
-    stiffness: 300.0,
-    damping: 22.0,
+use crate::mati::form::FLAT_MOST;
+use crate::mati::motion::{
+    ANNOY_AT, ANNOY_HOLD, BRISK, BUBBLE_BLUR, BUBBLE_FROM, DAMPING_FREE, DAMPING_SETTLE, DROP_KICK,
+    GRAB_SLOP, LOOK, LOOK_REACH, POP, RAISING, ROUNDING, STIFFNESS, STILL_ANGLE, STILL_SPEED,
+    STIR_AFTER, STIR_KICK, WALL_DAMPING, WALL_STIFFNESS, chase, press, pressed,
 };
 
 pub struct Swing {
@@ -539,40 +489,6 @@ impl Swing {
     }
 }
 
-/// a drag to `angle`, with the bar at `wall`. past the bar, each further radian presses the
-/// bead in less, toward `PRESS_LIMIT`
-fn press(angle: f64, wall: f64) -> f64 {
-    let over = angle.abs() - wall;
-    if over <= 0.0 {
-        return angle;
-    }
-    angle.signum() * (wall + PRESS_LIMIT * over / (PRESS_LIMIT + over))
-}
-
-/// how many points a bead of `radius` on a swing `length` long, at `theta`, reaches past the
-/// pivot's height. the swing never nears half a turn, where this would stop holding
-fn pressed(theta: f64, radius: f64, length: f64) -> f64 {
-    (radius - length * theta.cos()).max(0.0)
-}
-
-/// moves `pos`, going at `vel`, `dt` seconds on toward `goal` on a spring of unit mass. it
-/// steps a 240th of a second at a time at most. in one long step after a dropped frame, a
-/// spring as stiff as `BRISK` would overshoot more each step instead of settling. once it's
-/// within a thousandth of `goal` and nearly still, it stops there exactly, so whatever it
-/// drives can tell it has stopped changing
-fn chase(pos: &mut f64, vel: &mut f64, goal: f64, spring: Spring, dt: f64) {
-    let steps = (dt * 240.0).ceil().max(1.0);
-    let step = dt / steps;
-    for _ in 0..steps as usize {
-        *vel += (spring.stiffness * (goal - *pos) - spring.damping * *vel) * step;
-        *pos += *vel * step;
-    }
-    if (goal - *pos).abs() < 1e-3 && vel.abs() < 1e-2 {
-        *pos = goal;
-        *vel = 0.0;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use objc2::ClassType;
@@ -584,53 +500,5 @@ mod tests {
     #[test]
     fn the_charm_class_registers() {
         let _ = Charm::class();
-    }
-
-    #[test]
-    fn a_drag_presses_into_the_bar_less_the_further_it_goes() {
-        let wall = 1.1;
-        assert_eq!(press(0.5, wall), 0.5);
-        assert_eq!(press(-wall, wall), -wall);
-        let a = press(wall + 0.5, wall) - wall;
-        let b = press(wall + 1.0, wall) - press(wall + 0.5, wall);
-        assert!(a > 0.0 && b > 0.0 && b < a);
-        assert!(press(wall + 100.0, wall) < wall + PRESS_LIMIT);
-        assert_eq!(press(-2.0, wall), -press(2.0, wall));
-    }
-
-    #[test]
-    fn the_bead_reaches_into_the_bar_only_past_the_wall() {
-        let (radius, length): (f64, f64) = (32.0, 74.0);
-        let wall = (radius / length).acos();
-        assert_eq!(pressed(0.0, radius, length), 0.0);
-        assert_eq!(pressed(wall - 0.01, radius, length), 0.0);
-        assert!(pressed(wall, radius, length) < 1e-9);
-        let near = pressed(wall + 0.05, radius, length);
-        let hardest = pressed(-(wall + PRESS_LIMIT), radius, length);
-        assert!(near > 0.0 && hardest > near);
-        // the hardest a drag can press annoys the bead, and flattens most of its top
-        assert!(hardest > ANNOY_AT && hardest > radius / 3.0);
-    }
-
-    #[test]
-    fn every_spring_comes_to_rest_on_its_goal_even_at_the_longest_frame() {
-        for spring in [LOOK, BRISK, ROUNDING, RAISING] {
-            let (mut pos, mut vel) = (0.0, 0.0);
-            // a second of frames as long as `step` lets one be
-            for _ in 0..32 {
-                chase(&mut pos, &mut vel, 1.0, spring, 0.032);
-            }
-            assert_eq!((pos, vel), (1.0, 0.0));
-        }
-    }
-
-    #[test]
-    fn the_top_rounds_out_without_dipping_past_round() {
-        let (mut depth, mut speed) = (12.0, 0.0);
-        for _ in 0..120 {
-            chase(&mut depth, &mut speed, 0.0, ROUNDING, 1.0 / 120.0);
-            assert!(depth >= 0.0);
-        }
-        assert_eq!(depth, 0.0);
     }
 }

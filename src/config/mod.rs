@@ -14,13 +14,19 @@ use serde::{Deserialize, Deserializer};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
+#[cfg(not(target_os = "macos"))]
+pub use keys::Mods;
 pub use keys::{Key, KeySpec};
 
 use crate::queue::{Break, BreakType, Breaks};
 use crate::scheduler::Settings;
 
-/// commented, and equal to `Config::default()`; written on first run
-pub const DEFAULT_CONFIG: &str = include_str!("default.toml");
+/// commented, and equal to `Config::default()`; written on first run. each platform has its
+/// own file, which documents its sounds, shortcuts and window rules
+#[cfg(target_os = "macos")]
+pub const DEFAULT_CONFIG: &str = include_str!("default-macos.toml");
+#[cfg(not(target_os = "macos"))]
+pub const DEFAULT_CONFIG: &str = include_str!("default-linux.toml");
 
 /// a config that passed every check
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,7 +81,8 @@ struct SoundNames {
     post_break: String,
 }
 
-/// sounds that exist in a folder NSSound looks in; None plays nothing
+/// sounds that exist, as the platform plays them: on macOS a name that NSSound finds, elsewhere
+/// a built-in sound's name or a sound file's path. None plays nothing
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sounds {
     /// when the warning shows up
@@ -116,6 +123,7 @@ pub struct DoNotDisturb {
 
 impl DoNotDisturb {
     /// whether a rule reads other apps' windows, which needs Accessibility permission
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn needs_accessibility(&self) -> bool {
         self.fullscreen || !self.window_titles.is_empty()
     }
@@ -454,11 +462,24 @@ fn image_path(path: &str, home: Option<&Path>) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
+/// the first file in `folders` named `name` plus an extension
+fn sound_file(name: &str, folders: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    folders
+        .into_iter()
+        .filter_map(|folder| std::fs::read_dir(folder).ok())
+        .flatten()
+        .flatten()
+        .find(|file| Path::new(&file.file_name()).file_stem() == Some(OsStr::new(name)))
+        .map(|file| file.path())
+}
+
 /// the folders NSSound looks in for a sound by name, after the user's ~/Library/Sounds
+#[cfg(target_os = "macos")]
 const SOUND_FOLDERS: [&str; 2] = ["/Library/Sounds", "/System/Library/Sounds"];
 
 /// None for "", else a sound file named `name` plus an extension in one of the folders.
 /// names are case-sensitive, as NSSound's are.
+#[cfg(target_os = "macos")]
 fn sound(name: String, home: Option<&Path>) -> Result<Option<String>, String> {
     if name.is_empty() {
         return Ok(None);
@@ -467,18 +488,63 @@ fn sound(name: String, home: Option<&Path>) -> Result<Option<String>, String> {
         .map(|home| home.join("Library/Sounds"))
         .into_iter()
         .chain(SOUND_FOLDERS.map(PathBuf::from));
-    let found = folders
-        .filter_map(|folder| std::fs::read_dir(folder).ok())
-        .flatten()
-        .flatten()
-        .any(|file| Path::new(&file.file_name()).file_stem() == Some(OsStr::new(&name)));
-    if found {
-        Ok(Some(name))
-    } else {
-        Err(format!(
+    match sound_file(&name, folders) {
+        Some(_) => Ok(Some(name)),
+        None => Err(format!(
             "there's no sound named `{name}` in ~/Library/Sounds, /Library/Sounds or \
              /System/Library/Sounds"
-        ))
+        )),
+    }
+}
+
+/// the sounds omma makes itself, which need no sound theme. they have the names of the macOS
+/// sounds that they replace, so the default sounds work on both. another macOS sound is an
+/// error on Linux
+#[cfg(not(target_os = "macos"))]
+pub const BUILT_IN_SOUNDS: [&str; 2] = ["Tink", "Glass"];
+
+/// where omma looks for a sound by name, after the built-in ones: the user's sounds, then
+/// the freedesktop sound theme
+#[cfg(not(target_os = "macos"))]
+fn sound_folders(home: Option<&Path>) -> Vec<PathBuf> {
+    let absolute = |dir: PathBuf| dir.is_absolute().then_some(dir);
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .and_then(absolute);
+    let data_dirs = std::env::var("XDG_DATA_DIRS")
+        .ok()
+        .filter(|dirs| !dirs.is_empty())
+        .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    data_home
+        .into_iter()
+        .chain(home.map(|home| home.join(".local/share")))
+        .map(|dir| dir.join("sounds"))
+        .chain(
+            data_dirs
+                .split(':')
+                .map(PathBuf::from)
+                .filter_map(absolute)
+                .map(|dir| dir.join("sounds/freedesktop/stereo")),
+        )
+        .collect()
+}
+
+/// None for "", else a built-in sound's name, or the path of a sound file named `name` plus
+/// an extension in one of `sound_folders`. names are case-sensitive
+#[cfg(not(target_os = "macos"))]
+fn sound(name: String, home: Option<&Path>) -> Result<Option<String>, String> {
+    if name.is_empty() {
+        return Ok(None);
+    }
+    if BUILT_IN_SOUNDS.contains(&name.as_str()) {
+        return Ok(Some(name));
+    }
+    match sound_file(&name, sound_folders(home)) {
+        Some(path) => Ok(Some(path.to_string_lossy().into_owned())),
+        None => Err(format!(
+            "there's no sound named `{name}`: use Tink or Glass, or the name of a sound in \
+             ~/.local/share/sounds or /usr/share/sounds/freedesktop/stereo"
+        )),
     }
 }
 
@@ -659,6 +725,7 @@ fn config_path_from(xdg_config_home: Option<OsString>, home: Option<PathBuf>) ->
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use super::keys::CMD;
     use super::*;
     use crate::scheduler::Core;
 
@@ -915,7 +982,7 @@ mod tests {
                 rejects(&format!("[keybindings]\nwarning_skip = \"{spec}\"\n")),
                 format!(
                     "line 2: keybindings.warning_skip: `{spec}` works from any app, so it needs \
-                     cmd or ctrl"
+                     {CMD} or ctrl"
                 )
             );
         }
@@ -1052,6 +1119,7 @@ mod tests {
         assert!(err("~/src", Some(home())).ends_with("/src"));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_sound_is_a_name_that_exists_or_empty_for_none() {
         let sounds = |text: &str, home: &Path| {
@@ -1087,10 +1155,50 @@ mod tests {
         }
     }
 
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_sound_is_built_in_or_a_file_that_exists_or_empty_for_none() {
+        let sounds = |text: &str, home: &Path| {
+            Config::parse(&format!("[sounds]\n{text}\n"), Some(home)).map(|cfg| cfg.sounds)
+        };
+        assert_eq!(
+            sounds("pre_break = \"\"\npost_break = \"Tink\"", home()),
+            Ok(Sounds {
+                pre_break: None,
+                post_break: Some("Tink".into()),
+            })
+        );
+
+        let user = TempDir::new("sounds");
+        let folder = user.0.join(".local/share/sounds");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("chime.oga"), b"").unwrap();
+        assert_eq!(
+            sounds("pre_break = \"chime\"", &user.0).map(|s| s.pre_break),
+            Ok(Some(
+                folder.join("chime.oga").to_string_lossy().into_owned()
+            ))
+        );
+
+        // names are case-sensitive, and the user's sounds are the user's own
+        for name in ["tink", "Glas", " Tink", "chime", "no-such-sound-anywhere"] {
+            assert_eq!(
+                sounds(&format!("post_break = \"{name}\""), home())
+                    .unwrap_err()
+                    .to_string(),
+                format!(
+                    "sounds.post_break: there's no sound named `{name}`: use Tink or Glass, or \
+                     the name of a sound in ~/.local/share/sounds or \
+                     /usr/share/sounds/freedesktop/stereo"
+                )
+            );
+        }
+    }
+
     #[test]
     fn a_change_outside_the_schedule_keeps_the_countdown() {
         let before = Config::default();
-        let after = parse("[sounds]\npre_break = \"Ping\"\n").unwrap();
+        let after = parse("[sounds]\npre_break = \"\"\n").unwrap();
         assert_ne!(before, after);
         assert_eq!(before.schedule, after.schedule);
 

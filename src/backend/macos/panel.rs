@@ -291,29 +291,7 @@ pub fn presented(layer: &CALayer, key_path: &str) -> Option<f64> {
     value.downcast::<NSNumber>().ok().map(|n| n.doubleValue())
 }
 
-/// a spring of unit mass. each of these overshoots a little, a quarter of the way to ringing
-/// at most, and settles
-#[derive(Clone, Copy)]
-pub struct Spring {
-    pub stiffness: f64,
-    pub damping: f64,
-}
-
-/// text and controls easing into place
-pub const SETTLE: Spring = Spring {
-    stiffness: 180.0,
-    damping: 22.0,
-};
-/// a surface popping open
-pub const POP: Spring = Spring {
-    stiffness: 300.0,
-    damping: 26.0,
-};
-/// the bead's flight across the display
-pub const FLIGHT: Spring = Spring {
-    stiffness: 150.0,
-    damping: 20.0,
-};
+use crate::mati::motion::{SETTLE, Spring};
 
 /// animates the number at `key_path` on `spring`, for as long as the spring takes to settle
 pub fn spring(

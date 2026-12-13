@@ -2,7 +2,6 @@
 //! need no permission. the fullscreen and window-title rules read other apps' windows through
 //! the Accessibility API, which the user grants.
 
-use std::fmt;
 use std::ptr::{self, NonNull};
 
 use objc2::rc::Retained;
@@ -15,33 +14,12 @@ use objc2_core_foundation::{
     CFArray, CFBoolean, CFDictionary, CFRetained, CFString, CFType, ConcreteType,
 };
 
+use crate::app::dnd::{Reason, app_matches};
 use crate::config::{AppName, DoNotDisturb, TitlePattern};
 
 /// how long an Accessibility call waits for an app before it fails. a hung app would hold
 /// omma's main thread for the system's default, about 6 s.
 const AX_TIMEOUT_SECS: f32 = 0.25;
-
-/// a do-not-disturb rule that held, with the app's name or the window's title
-pub enum Reason {
-    Running(String),
-    Frontmost(String),
-    Fullscreen(String),
-    Window(String),
-}
-
-impl fmt::Display for Reason {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Reason::Running(app) => write!(f, "{app} is running"),
-            Reason::Frontmost(app) => write!(f, "{app} is in front"),
-            Reason::Fullscreen(app) => write!(f, "{app} is fullscreen"),
-            // a line break in a title would split a menu item
-            Reason::Window(title) => {
-                write!(f, "“{}” is on screen", title.replace(char::is_control, " "))
-            }
-        }
-    }
-}
 
 /// the first rule that holds now. permission for the window rules is checked each time, so
 /// a grant while omma runs counts at once.
@@ -91,16 +69,6 @@ pub fn request_accessibility() {
     unsafe { AXIsProcessTrustedWithOptions(Some(options.as_opaque())) };
 }
 
-/// whether a rule names part of the app's name or bundle id
-fn app_matches(rules: &[AppName], name: &str, bundle_id: &str) -> bool {
-    let name = name.to_lowercase();
-    let bundle_id = bundle_id.to_lowercase();
-    rules
-        .iter()
-        .map(AppName::as_str)
-        .any(|rule| name.contains(rule) || bundle_id.contains(rule))
-}
-
 fn app_name(app: &NSRunningApplication) -> String {
     app.localizedName()
         .or_else(|| app.bundleIdentifier())
@@ -116,7 +84,7 @@ fn running_app_matches(app: &NSRunningApplication, rules: &[AppName]) -> bool {
         .bundleIdentifier()
         .map(|s| s.to_string())
         .unwrap_or_default();
-    app_matches(rules, &name, &bundle_id)
+    app_matches(rules, [name.as_str(), bundle_id.as_str()])
 }
 
 /// caps every Accessibility call's wait. the timeout set on the system-wide element applies
@@ -200,53 +168,4 @@ fn windows(app: &NSRunningApplication) -> Vec<CFRetained<AXUIElement>> {
         .iter()
         .filter_map(|window| window.downcast().ok())
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rules(names: &[&str]) -> Vec<AppName> {
-        names
-            .iter()
-            .map(|name| AppName::try_from(name.to_string()).unwrap())
-            .collect()
-    }
-
-    #[test]
-    fn a_rule_matches_part_of_the_name_or_bundle_id_in_any_case() {
-        let zoom = rules(&["Zoom"]);
-        assert!(app_matches(&zoom, "zoom.us", "us.zoom.xos"));
-        assert!(app_matches(&zoom, "ZOOM", ""));
-        assert!(app_matches(&zoom, "", "us.zoom.xos"));
-        assert!(!app_matches(&zoom, "Safari", "com.apple.Safari"));
-        assert!(!app_matches(&zoom, "", ""));
-        assert!(app_matches(&rules(&["keynote", "zoom"]), "Zoom", ""));
-        assert!(!app_matches(&[], "Zoom", "us.zoom.xos"));
-    }
-
-    #[test]
-    fn a_reason_names_the_app_or_the_window() {
-        assert_eq!(
-            Reason::Running("Zoom".into()).to_string(),
-            "Zoom is running"
-        );
-        assert_eq!(
-            Reason::Frontmost("Zoom".into()).to_string(),
-            "Zoom is in front"
-        );
-        assert_eq!(
-            Reason::Fullscreen("Keynote".into()).to_string(),
-            "Keynote is fullscreen"
-        );
-        assert_eq!(
-            Reason::Window("Zoom\nMeeting".into()).to_string(),
-            "“Zoom Meeting” is on screen"
-        );
-    }
-
-    #[test]
-    fn a_rule_matches_names_beyond_ascii() {
-        assert!(app_matches(&rules(&["ΣΗΜΕΙΏΣΕΙΣ"]), "Σημειώσεις", ""));
-    }
 }

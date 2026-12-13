@@ -164,18 +164,6 @@ impl Shortcut {
     }
 }
 
-/// the buttons a window shows: skip and postpone, when allowed
-#[derive(Clone, Copy)]
-pub struct Buttons {
-    pub skip: Option<Button>,
-    pub postpone: Option<Button>,
-}
-
-#[derive(Clone, Copy)]
-pub struct Button {
-    pub key: Option<KeySpec>,
-}
-
 /// what the button is made of, for the surface it sits on
 pub enum Surface {
     /// a capsule of the system's glass under a title. not AppKit's glass bezel, whose

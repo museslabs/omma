@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use crate::config::DndAction;
 use crate::queue::{Break, BreakQueue, BreakType, Breaks};
 
-/// a jump of at least this much between ticks means the mac slept or the clock moved
+/// a jump of at least this much between ticks means the computer slept or the clock moved
 /// forward. it counts as rest whatever the smart pause setting.
 const SLEEP_GAP: Duration = Duration::from_secs(60);
 
@@ -27,6 +27,17 @@ pub struct Settings {
     pub idle_threshold: Option<Duration>,
     pub random_order: bool,
     pub breaks: Breaks,
+}
+
+impl Settings {
+    /// strict mode lets no break be skipped
+    pub fn can_skip(&self) -> bool {
+        !self.strict
+    }
+
+    pub fn can_postpone(&self) -> bool {
+        self.allow_postpone && !self.strict
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -267,11 +278,11 @@ impl Core {
     }
 
     pub fn can_skip(&self) -> bool {
-        !self.settings.strict
+        self.settings.can_skip()
     }
 
     pub fn can_postpone(&self) -> bool {
-        self.settings.allow_postpone && !self.settings.strict
+        self.settings.can_postpone()
     }
 
     /// whole seconds, rounded up, until the phase's deadline: the warning, the break or

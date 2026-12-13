@@ -9,26 +9,19 @@ use objc2::msg_send;
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::{CFData, CFRetained, CFString, CFType};
 
+use crate::app::WarningKey;
 use crate::config::{Key, KeySpec};
 
-/// what a shortcut does to the warning
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Action {
-    Skip = 1,
-    Postpone = 2,
-}
-
-impl Action {
-    fn from_id(id: u32) -> Option<Action> {
-        [Action::Skip, Action::Postpone]
-            .into_iter()
-            .find(|&action| action as u32 == id)
-    }
+/// the action a hot key's id stands for, which is its discriminant
+fn action_from_id(id: u32) -> Option<WarningKey> {
+    [WarningKey::Skip, WarningKey::Postpone]
+        .into_iter()
+        .find(|&action| action as u32 == id)
 }
 
 pub struct Hotkeys {
     handler_installed: bool,
-    held: Vec<(Action, KeySpec, EventHotKeyRef)>,
+    held: Vec<(WarningKey, KeySpec, EventHotKeyRef)>,
 }
 
 impl Hotkeys {
@@ -42,7 +35,7 @@ impl Hotkeys {
     /// holds each of `keys` that Carbon accepts until `release`, and returns why it refused
     /// the others. a press sends `warningSkip:` or `warningPostpone:` to `target`, which must
     /// live as long as the app, as the delegate does.
-    pub fn hold(&mut self, target: &AnyObject, keys: &[(Action, KeySpec)]) -> Vec<String> {
+    pub fn hold(&mut self, target: &AnyObject, keys: &[(WarningKey, KeySpec)]) -> Vec<String> {
         self.release();
         if keys.is_empty() {
             return Vec::new();
@@ -86,7 +79,7 @@ impl Hotkeys {
     }
 
     /// the shortcut held for `action`, if Carbon took it
-    pub fn held(&self, action: Action) -> Option<KeySpec> {
+    pub fn held(&self, action: WarningKey) -> Option<KeySpec> {
         self.held
             .iter()
             .find(|&&(held, _, _)| held == action)
@@ -162,10 +155,10 @@ extern "C" fn on_hotkey(
     // SAFETY: the handler was installed with the delegate as its user data
     let target = unsafe { &*target.cast::<AnyObject>() };
     let sender = ptr::null_mut::<AnyObject>();
-    match Action::from_id(id.id) {
+    match action_from_id(id.id) {
         // SAFETY: the delegate implements both, each taking a sender
-        Some(Action::Skip) => unsafe { msg_send![target, warningSkip: sender] },
-        Some(Action::Postpone) => unsafe { msg_send![target, warningPostpone: sender] },
+        Some(WarningKey::Skip) => unsafe { msg_send![target, warningSkip: sender] },
+        Some(WarningKey::Postpone) => unsafe { msg_send![target, warningPostpone: sender] },
         None => return EVENT_NOT_HANDLED,
     }
     NO_ERR
